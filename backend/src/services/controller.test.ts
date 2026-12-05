@@ -679,7 +679,7 @@ describe('Controller', () => {
     expect(callService).not.toHaveBeenCalled();
   });
 
-  test('dehumidifier sets its floor and stops once bottomed out within target', async () => {
+  test('dehumidifier stops once bottomed out within target', async () => {
     const callService = jest.fn().mockResolvedValue(undefined);
     let now = new Date('2026-01-01T10:00:00Z');
     const iso = () => now.toISOString();
@@ -688,11 +688,11 @@ describe('Controller', () => {
       haClient: { listEntities: async () => [
         { entity_id: 'sensor.temp', state: '24', attributes: {}, last_updated: iso() },
         { entity_id: 'sensor.rh', state: humidity, attributes: {}, last_updated: iso() },
-        { entity_id: 'humidifier.dehum', state: 'on', attributes: { humidity: 30, min_humidity: 30, max_humidity: 80 }, last_changed: '2026-01-01T09:00:00Z' },
+        { entity_id: 'switch.dehum', state: 'on', attributes: {}, last_changed: '2026-01-01T09:00:00Z' },
       ], callService } as any,
       database: {
         growArea: { findMany: jest.fn().mockImplementation(async () => [makeArea({
-          actuatorBindings: [binding('dehumidifier', 'humidifier.dehum')],
+          actuatorBindings: [binding('dehumidifier', 'switch.dehum')],
           phaseSettings: [{ phaseName: 'Flowering', humidityMin: 40, humidityMax: 55 }],
         })]) },
         actionLog: { create: jest.fn() },
@@ -700,11 +700,10 @@ describe('Controller', () => {
       clock: () => now,
     });
     await controller.tick();
-    expect(callService).toHaveBeenCalledTimes(1);
-    expect(callService).toHaveBeenCalledWith('humidifier', 'set_humidity', { entity_id: 'humidifier.dehum', humidity: 40 });
+    expect(callService).not.toHaveBeenCalled();
     now = new Date(now.getTime() + 11 * 60 * 1000);
     humidity = '54.6';
     await controller.tick();
-    expect(callService).toHaveBeenCalledWith('homeassistant', 'turn_off', { entity_id: 'humidifier.dehum' });
+    expect(callService).toHaveBeenCalledWith('homeassistant', 'turn_off', { entity_id: 'switch.dehum' });
   });
 });

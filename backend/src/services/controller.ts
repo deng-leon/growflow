@@ -414,7 +414,6 @@ export class Controller {
             } else if (desired) {
               reason = `dehumidifier assists fan; ${reason}`;
             }
-            if (desired) await this.syncDehumidifierSetpoint(binding, current, humidityBand.min);
           } else if (hasRoomSensors && !stageTwoAllowed) {
             desired = false;
             reason = `stage 1 ventilation (${demand?.speedPercent ?? 0}%)`;
@@ -561,14 +560,6 @@ export class Controller {
     }
     track.bottomed = now.getTime() - track.since.getTime() >= CONFIG.CONTROLLER.DEHUMIDIFIER_PLATEAU_WINDOW_S * 1000;
     return track;
-  }
-
-  private async syncDehumidifierSetpoint(binding: any, current: HAState, floor: number): Promise<void> {
-    if (!String(binding.entityId).startsWith('humidifier.')) return;
-    const attrs = current.attributes as Record<string, number | undefined>;
-    const target = Math.round(Math.max(attrs.min_humidity ?? 0, Math.min(attrs.max_humidity ?? 100, floor)));
-    if (attrs.humidity === target) return;
-    await this.dependencies.haClient.callService('humidifier', 'set_humidity', { entity_id: binding.entityId, humidity: target });
   }
 
   private async refreshTimeZone(now: Date): Promise<void> {

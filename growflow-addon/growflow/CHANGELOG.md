@@ -2,6 +2,12 @@
 
 All notable changes to the GrowFlow Home Assistant Add-on will be documented in this file.
 
+## [v1.3.2] - 2026-12-05
+
+### Changed
+
+- Removed unused `humidifier.*` setpoint handling; the dehumidifier floor is set on the device
+
 ## [v1.3.1] - 2026-12-05
 
 ### Fixed
@@ -13,7 +19,6 @@ All notable changes to the GrowFlow Home Assistant Add-on will be documented in 
 ### Changed
 
 - Inlet dehumidifier assists the fan (no staging delay), runs until it bottoms out, then stops if humidity is within target; while bottomed out the fan sees the lower inlet humidity
-- `humidifier.*` dehumidifier entities get their target humidity set to the band minimum (`humidifier.set_humidity`)
 
 ## [v1.2.0] - 2026-10-18
 
