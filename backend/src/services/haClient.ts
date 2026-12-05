@@ -83,6 +83,12 @@ export class HAClient {
     return response.data;
   }
 
+  async getTimeZone(): Promise<string | undefined> {
+    if (!this.rest.defaults.baseURL) return undefined;
+    const response = await this.rest.get<{ time_zone?: string }>('/config');
+    return response.data?.time_zone;
+  }
+
   async callService(domain: string, service: string, data: Record<string, unknown> = {}): Promise<unknown> {
     const response = await this.rest.post(`/services/${domain}/${service}`, data);
     return response.data;

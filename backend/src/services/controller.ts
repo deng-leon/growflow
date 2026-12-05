@@ -179,7 +179,7 @@ export const decideDutyCycle = (
 type ControllerDatabase = Pick<typeof prisma, 'growArea' | 'actionLog'> & {
   areaActuatorBinding?: Pick<typeof prisma.areaActuatorBinding, 'update'>;
 };
-type ControllerHAClient = Pick<HAClient, 'listEntities' | 'callService'> & Partial<Pick<HAClient, 'getStatus'>>;
+type ControllerHAClient = Pick<HAClient, 'listEntities' | 'callService'> & Partial<Pick<HAClient, 'getStatus' | 'getTimeZone'>>;
 
 export interface ControllerOptions {
   haClient: ControllerHAClient;
@@ -205,6 +205,9 @@ export class Controller {
   private readonly pidStates = new Map<string, { algorithm: string; integral: number; previousError: number | null; lastAt: Date }>();
   private readonly actuatorAlgorithms = new Map<string, string>();
   private readonly ventilationSaturatedAt = new Map<string, Date>();
+  private readonly dehumidifierTrack = new Map<string, { ref: number; since: Date; bottomed: boolean }>();
+  private haTimeZone?: string;
+  private haTimeZoneAt = 0;
   private lastTickAt: Date | null = null;
   private lastTickAreas = 0;
   private lastTickError?: string;
@@ -253,6 +256,7 @@ export class Controller {
     const haStatus = this.dependencies.haClient.getStatus?.();
     const disconnected = haStatus?.status === 'disconnected';
     const states = await this.dependencies.haClient.listEntities().catch(() => []);
+    await this.refreshTimeZone(now);
     const areas = await this.dependencies.database.growArea.findMany({
       where: {
         isActive: true,
@@ -264,7 +268,7 @@ export class Controller {
       include: {
         plants: {
           where: { isActive: true, phases: { some: { isActive: true } } },
-          include: { phases: { where: { isActive: true }, take: 1 } }
+          include: { phases: true }
         },
         sensorBindings: true,
         actuatorBindings: true,
@@ -275,8 +279,12 @@ export class Controller {
 
     for (const area of areas) {
       try {
-      const phase = area.plants.flatMap((plant) => plant.phases)[0]
-        ?? (area.controlPhaseName ? { name: area.controlPhaseName, startDate: null } : null);
+      const allPhases = area.plants.flatMap((plant) => plant.phases);
+      const phase: any = (area.controlPhaseName
+        ? allPhases.find((p) => p.name === area.controlPhaseName && p.isActive !== false)
+          ?? allPhases.find((p) => p.name === area.controlPhaseName)
+          ?? { name: area.controlPhaseName, startDate: null }
+        : allPhases.find((p) => p.isActive !== false)) ?? null;
       for (const binding of area.actuatorBindings) {
         const key = `${area.id}:${binding.role}`;
         if (binding.manual && binding.manualUntil && binding.manualUntil <= now) {
@@ -331,6 +339,10 @@ export class Controller {
         ? parseScheduleWindow(`${schedule.lightOnTime}-${schedule.lightOffTime}`) : null;
       const fanWindow = parseScheduleWindow(schedule.fanSchedule);
       const minuteOfDay = this.localMinutes(now);
+      const dehumKey = `${area.id}:dehumidifier`;
+      const dehumTrack = this.dehumidifierTrack.get(dehumKey);
+      const inletHumidity = roomHumidity !== null && humidity !== null && dehumTrack?.bottomed
+        ? Math.min(roomHumidity, humidity) : roomHumidity;
       const demand = temperature !== null && humidity !== null && humidityBand
         ? ventilationDemand({
           tentTemperature: temperature,
@@ -340,10 +352,10 @@ export class Controller {
           humidityMin: humidityBand.min,
           humidityMax: humidityBand.max,
           roomTemperature,
-          roomHumidity,
+          roomHumidity: inletHumidity,
           minSpeedPercent: CONFIG.CONTROLLER.VENTILATION_MIN_SPEED_PERCENT,
         }) : null;
-      const hasRoomSensors = roomTemperature !== null && roomHumidity !== null;
+      const hasRoomSensors = roomTemperature !== null && inletHumidity !== null;
       const ventilationKey = `${area.id}:ventilation`;
       if (demand && hasRoomSensors && demand.canHelp && demand.speedPercent >= 100) {
         if (!this.ventilationSaturatedAt.has(ventilationKey)) this.ventilationSaturatedAt.set(ventilationKey, now);
@@ -392,11 +404,22 @@ export class Controller {
               ? `Humidity ${humidity} outside target ${humidityBand.min}-${humidityBand.max}`
               : `Humidity ${humidity} outside target ${humidityBand.min}-${humidityBand.max}; VPD ${actualVpd.toFixed(2)} kPa`;
           }
-          if (hasRoomSensors && !stageTwoAllowed) {
+          if (binding.role === 'dehumidifier') {
+            const track = this.trackDehumidifier(key, isOn, humidity, now);
+            if (track.bottomed && isOn && humidity <= humidityBand.max) {
+              desired = false;
+              reason = `dehumidifier bottomed out at ${humidity}%; within target, fan only`;
+            } else if (track.bottomed && desired) {
+              reason = `dehumidifier bottomed out at ${humidity}%, still above target; assisting fan; ${reason}`;
+            } else if (desired) {
+              reason = `dehumidifier assists fan; ${reason}`;
+            }
+            if (desired) await this.syncDehumidifierSetpoint(binding, current, humidityBand.min);
+          } else if (hasRoomSensors && !stageTwoAllowed) {
             desired = false;
             reason = `stage 1 ventilation (${demand?.speedPercent ?? 0}%)`;
           } else {
-            reason = `${saturatedLongEnough ? 'humidifier-stage2' : binding.role === 'humidifier' ? 'humidifier-stage2' : 'dehumidifier-stage2'}; ${reason}`;
+            reason = `humidifier-stage2; ${reason}`;
           }
           if (binding.role === 'dehumidifier' && desired
             && this.isActive(area, 'humidifier', states)) desired = false;
@@ -453,7 +476,7 @@ export class Controller {
         if (desired === null) continue;
         this.failSafeActive.delete(key);
         if (binding.role === 'ventilation' && hasRoomSensors && demand) {
-          const currentSpeed = Number(current.attributes?.percentage);
+          const currentSpeed = Number(this.speedState(states, binding, current)?.attributes?.percentage);
           const requestedSpeed = scaleSpeedPercent(demand.speedPercent, binding.maxSpeedPercent ?? 100);
           const speed = Number.isFinite(currentSpeed)
             && Math.abs(currentSpeed - requestedSpeed) < CONFIG.CONTROLLER.VENTILATION_SPEED_DEADBAND_PERCENT
@@ -521,8 +544,42 @@ export class Controller {
     return binding ? states.find((state) => state.entity_id === binding.entityId)?.state === 'on' : false;
   }
 
+  private speedState(states: HAState[], binding: any, fallback: HAState): HAState {
+    return (binding.speedEntityId && states.find((state) => state.entity_id === binding.speedEntityId)) || fallback;
+  }
+
+  private trackDehumidifier(key: string, isOn: boolean, humidity: number, now: Date) {
+    const track = this.dehumidifierTrack.get(key);
+    if (!isOn) {
+      this.dehumidifierTrack.delete(key);
+      return { bottomed: false };
+    }
+    if (!track || humidity < track.ref - CONFIG.CONTROLLER.DEHUMIDIFIER_PLATEAU_DROP_RH) {
+      const next = { ref: humidity, since: now, bottomed: false };
+      this.dehumidifierTrack.set(key, next);
+      return next;
+    }
+    track.bottomed = now.getTime() - track.since.getTime() >= CONFIG.CONTROLLER.DEHUMIDIFIER_PLATEAU_WINDOW_S * 1000;
+    return track;
+  }
+
+  private async syncDehumidifierSetpoint(binding: any, current: HAState, floor: number): Promise<void> {
+    if (!String(binding.entityId).startsWith('humidifier.')) return;
+    const attrs = current.attributes as Record<string, number | undefined>;
+    const target = Math.round(Math.max(attrs.min_humidity ?? 0, Math.min(attrs.max_humidity ?? 100, floor)));
+    if (attrs.humidity === target) return;
+    await this.dependencies.haClient.callService('humidifier', 'set_humidity', { entity_id: binding.entityId, humidity: target });
+  }
+
+  private async refreshTimeZone(now: Date): Promise<void> {
+    if (CONFIG.CONTROLLER.TIMEZONE || !this.dependencies.haClient.getTimeZone
+      || now.getTime() - this.haTimeZoneAt < 3600_000) return;
+    this.haTimeZoneAt = now.getTime();
+    this.haTimeZone = await this.dependencies.haClient.getTimeZone().catch(() => this.haTimeZone);
+  }
+
   private localMinutes(date: Date): number {
-    const timezone = CONFIG.CONTROLLER.TIMEZONE;
+    const timezone = CONFIG.CONTROLLER.TIMEZONE || this.haTimeZone;
     if (!timezone) return date.getHours() * 60 + date.getMinutes();
     try {
       const parts = new Intl.DateTimeFormat('en-US', {

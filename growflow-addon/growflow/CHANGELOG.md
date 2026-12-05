@@ -2,6 +2,19 @@
 
 All notable changes to the GrowFlow Home Assistant Add-on will be documented in this file.
 
+## [v1.3.0] - 2026-12-05
+
+### Fixed
+
+- Light schedule drift: the area's control phase (and its lights on/off times) now takes precedence over the plant's active phase; the phase-anchored fallback no longer applies when a schedule is configured
+- Schedules use Home Assistant's timezone (override with `CONTROLLER_TIMEZONE`) instead of the container's UTC
+- Ventilation speed deadband read the speed entity, which caused a service call and log entry on every tick
+
+### Changed
+
+- Inlet dehumidifier assists the fan (no staging delay), runs until it bottoms out, then stops if humidity is within target; while bottomed out the fan sees the lower inlet humidity
+- `humidifier.*` dehumidifier entities get their target humidity set to the band minimum (`humidifier.set_humidity`)
+
 ## [v1.2.0] - 2026-10-18
 
 ### Added

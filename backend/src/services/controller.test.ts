@@ -639,4 +639,72 @@ describe('Controller', () => {
       entity_id: 'fan.vent', percentage: 16,
     });
   });
+
+  const makeArea = (extra: any = {}) => ({
+    id: 1, controlPhaseName: null, leafOffsetC: -2,
+    plants: [{ phases: [
+      { name: 'Vegetation', isActive: false, humidityMin: 50, humidityMax: 60, tempMin: 20, tempMax: 26 },
+      { name: 'Flowering', isActive: true, startDate: new Date('2026-01-01T19:35:00Z'), humidityMin: 40, humidityMax: 55, tempMin: 20, tempMax: 26, lightOnHours: 12 },
+    ] }],
+    sensorBindings: [
+      { role: 'temperature', entityId: 'sensor.temp' },
+      { role: 'humidity', entityId: 'sensor.rh' },
+    ],
+    actuatorBindings: [],
+    phaseSettings: [],
+    ...extra,
+  });
+  const binding = (role: string, entityId: string) => ({
+    role, entityId, minOnSeconds: 0, minOffSeconds: 0, manual: false, manualUntil: null,
+  });
+
+  test('control phase schedule beats the phase-anchored light fallback', async () => {
+    const callService = jest.fn().mockResolvedValue(undefined);
+    const at = '2026-01-01T07:00:00Z';
+    const controller = new Controller({
+      haClient: { listEntities: async () => [
+        { entity_id: 'switch.light', state: 'on', attributes: {}, last_changed: '2026-01-01T00:00:00Z' },
+      ], callService, getTimeZone: async () => 'Europe/Berlin' } as any,
+      database: {
+        growArea: { findMany: jest.fn().mockResolvedValue([makeArea({
+          controlPhaseName: 'Vegetation',
+          actuatorBindings: [binding('light', 'switch.light')],
+          phaseSettings: [{ phaseName: 'Vegetation', lightOnTime: '21:00', lightOffTime: '09:00' }],
+        })]) },
+        actionLog: { create: jest.fn() },
+      } as any,
+      clock: () => new Date(at),
+    });
+    await controller.tick();
+    expect(callService).not.toHaveBeenCalled();
+  });
+
+  test('dehumidifier sets its floor and stops once bottomed out within target', async () => {
+    const callService = jest.fn().mockResolvedValue(undefined);
+    let now = new Date('2026-01-01T10:00:00Z');
+    const iso = () => now.toISOString();
+    let humidity = '54.9';
+    const controller = new Controller({
+      haClient: { listEntities: async () => [
+        { entity_id: 'sensor.temp', state: '24', attributes: {}, last_updated: iso() },
+        { entity_id: 'sensor.rh', state: humidity, attributes: {}, last_updated: iso() },
+        { entity_id: 'humidifier.dehum', state: 'on', attributes: { humidity: 30, min_humidity: 30, max_humidity: 80 }, last_changed: '2026-01-01T09:00:00Z' },
+      ], callService } as any,
+      database: {
+        growArea: { findMany: jest.fn().mockImplementation(async () => [makeArea({
+          actuatorBindings: [binding('dehumidifier', 'humidifier.dehum')],
+          phaseSettings: [{ phaseName: 'Flowering', humidityMin: 40, humidityMax: 55 }],
+        })]) },
+        actionLog: { create: jest.fn() },
+      } as any,
+      clock: () => now,
+    });
+    await controller.tick();
+    expect(callService).toHaveBeenCalledTimes(1);
+    expect(callService).toHaveBeenCalledWith('humidifier', 'set_humidity', { entity_id: 'humidifier.dehum', humidity: 40 });
+    now = new Date(now.getTime() + 11 * 60 * 1000);
+    humidity = '54.6';
+    await controller.tick();
+    expect(callService).toHaveBeenCalledWith('homeassistant', 'turn_off', { entity_id: 'humidifier.dehum' });
+  });
 });
