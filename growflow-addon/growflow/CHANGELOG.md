@@ -2,6 +2,13 @@
 
 All notable changes to the GrowFlow Home Assistant Add-on will be documented in this file.
 
+## [v1.7.1] - 2026-12-05
+
+### Fixed
+
+- Dew guard now assumes the leaf can fall to the night minimum temperature (also during the lead-in before lights-off), in both the controller and the Targets table, which previously showed a looser limit than the controller applied
+- Clearer dew guard wording: whether the limit is actually limiting or your target is already lower
+
 ## [v1.7.0] - 2026-12-05
 
 ### Added

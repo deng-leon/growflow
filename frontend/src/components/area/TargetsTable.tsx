@@ -14,7 +14,7 @@ const Cell: React.FC<{ active?: boolean; head?: boolean; muted?: boolean; childr
 );
 
 const TargetsTable: React.FC<{ ctx: TargetContext }> = ({ ctx }) => {
-  const { day, guard, dewCap, capped } = ctx;
+  const { day, active, guard, dewCap, capped } = ctx;
   if (!day) return null;
   const night = applyNightTargets(day);
   const hasNight = hasNightTargets(day);
@@ -65,11 +65,13 @@ const TargetsTable: React.FC<{ ctx: TargetContext }> = ({ ctx }) => {
       <Stack direction="row" spacing={1} alignItems="flex-start" sx={{ mt: 1.25, color: guard ? "text.primary" : "text.secondary" }}>
         <WaterDrop sx={{ fontSize: 18, mt: 0.15, color: guard ? "primary.main" : "text.disabled" }} />
         <Typography variant="body2">
-          <b>Dew guard</b> keeps the leaf {DEW_MARGIN_C} °C above the dew point. It runs {DEW_LEAD_MINUTES} min before lights-off, all night and {DEW_TAIL_MINUTES} min after lights-on.{" "}
+          <b>Dew guard</b> keeps the leaf {DEW_MARGIN_C} °C above the dew point, assuming it can fall to the night minimum. It runs {DEW_LEAD_MINUTES} min before lights-off, all night and {DEW_TAIL_MINUTES} min after lights-on.{" "}
           {guard
             ? dewCap !== null
-              ? <>Now active: humidity up to <b>{dewCap.toFixed(0)} %</b>{capped ? <> (tighter than the target, so it applies)</> : <> (your target is already stricter)</>}.</>
-              : "Now active."
+              ? capped
+                ? <>Limiting now: humidity is held to <b>{dewCap.toFixed(0)} %</b>, lower than your target, because the leaf could fall to the night minimum.</>
+                : <>Limit {dewCap.toFixed(0)} %, not limiting now because your {active?.humidityMax} % target is lower.</>
+              : "Active now."
             : "Not active right now."}
         </Typography>
       </Stack>

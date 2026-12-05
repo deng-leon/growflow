@@ -48,7 +48,7 @@ export const guardPhaseFor = (light: AreaActuatorBinding | undefined, now = new 
 export const targetContext = (day: PhaseEnvTargets | null, light: AreaActuatorBinding | undefined, temperature: number | null, leafOffsetC: number, now = new Date()): TargetContext => {
   const guard = day ? guardPhaseFor(light, now) : null;
   const base = day && guard === "night" ? applyNightTargets(day) : day;
-  const dewCap = guard && day && temperature !== null ? maxHumidityForDewMargin(temperature, day.tempMin ?? temperature, leafOffsetC, DEW_MARGIN_C) : null;
+  const dewCap = guard && day && temperature !== null ? maxHumidityForDewMargin(temperature, day.nightTempMin ?? day.tempMin ?? temperature, leafOffsetC, DEW_MARGIN_C) : null;
   const capped = !!base && dewCap !== null && base.humidityMax != null && dewCap < base.humidityMax;
   const active = base && capped ? { ...base, humidityMax: dewCap, humidityMin: base.humidityMin != null ? Math.min(base.humidityMin, dewCap as number) : null } : base;
   return { day, active, guard, dewCap, capped };

@@ -360,7 +360,7 @@ export class Controller {
       const targetBand = vpdBand ?? (targets && targets.humidityMin !== null && targets.humidityMax !== null
         ? { min: targets.humidityMin, max: targets.humidityMax, unreachable: false } : null);
       const dewCap = guardPhase && temperature !== null && targets
-        ? maxHumidityForDewMargin(temperature, targets.tempMin ?? temperature, area.leafOffsetC ?? -2, CONFIG.CONTROLLER.DEW_MARGIN_C) : null;
+        ? maxHumidityForDewMargin(temperature, dayTargets?.nightTempMin ?? targets.tempMin ?? temperature, area.leafOffsetC ?? -2, CONFIG.CONTROLLER.DEW_MARGIN_C) : null;
       const dewLimited = targetBand !== null && dewCap !== null && dewCap < targetBand.max;
       const humidityBand = dewLimited && targetBand
         ? { ...targetBand, max: dewCap as number, min: Math.min(targetBand.min, dewCap as number) } : targetBand;

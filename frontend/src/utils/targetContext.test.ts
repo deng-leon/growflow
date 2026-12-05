@@ -21,7 +21,7 @@ describe("target context", () => {
   test("applies the dew cap only when it is tighter than the target", () => {
     const loose = targetContext({ ...day, nightHumidityMax: 80 }, light("off"), 22, -2);
     expect(loose.capped).toBe(true);
-    expect(loose.active?.humidityMax).toBeCloseTo(68.7, 0);
+    expect(loose.active?.humidityMax).toBeCloseTo(56.6, 0);
     const strict = targetContext(day, light("off"), 22, -2);
     expect(strict.capped).toBe(false);
     expect(strict.active?.humidityMax).toBe(50);

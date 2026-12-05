@@ -1,6 +1,6 @@
 name: "GrowFlow Plant Tracker"
 description: "Plant lifecycle tracking with Home Assistant sensor and actuator control"
-version: "v1.7.0"
+version: "v1.7.1"
 slug: "growflow"
 init: false
 arch:
