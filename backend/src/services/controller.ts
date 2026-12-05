@@ -205,6 +205,7 @@ export class Controller {
   private readonly pidStates = new Map<string, { algorithm: string; integral: number; previousError: number | null; lastAt: Date }>();
   private readonly actuatorAlgorithms = new Map<string, string>();
   private readonly ventilationSaturatedAt = new Map<string, Date>();
+  private readonly alignedSeenDrying = new Set<number>();
   private readonly ventilationSpeeds = new Map<number, { speed: number; at: Date }>();
   private readonly ventilationCommands = new Map<number, { speed: number; at: Date }>();
   private readonly dehumidifierTrack = new Map<string, { ref: number; since: Date; bottomed: boolean }>();
@@ -437,10 +438,16 @@ export class Controller {
       const powerW = this.numericAvailableState(powerState, now);
       let alignedReason: string | null = null;
       const dehumidifierOn = states.find((s) => s.entity_id === dehumidifierNow?.entityId)?.state === 'on';
+      if (!dehumidifierOn) this.alignedSeenDrying.delete(area.id);
       // Aligned only shapes the pull while the dehumidifier is on; otherwise the fan follows its normal demand control.
       if (ventBindingNow?.aligned && powerW !== null && dehumidifierOn
         && !(ventBindingNow.manual && (!ventBindingNow.manualUntil || ventBindingNow.manualUntil > now))) {
-        const drying = powerW >= (dehumidifierNow!.activePowerW ?? 100);
+        const dehumidifierState = states.find((s) => s.entity_id === dehumidifierNow!.entityId);
+        const sinceOn = dehumidifierState?.last_changed ? now.getTime() - new Date(dehumidifierState.last_changed).getTime() : Infinity;
+        const active = powerW >= (dehumidifierNow!.activePowerW ?? 100);
+        if (active) this.alignedSeenDrying.add(area.id);
+        // Ease in: before the compressor has pulled power for the first time, keep drawing air instead of enforcing the rest level.
+        const drying = active || (!this.alignedSeenDrying.has(area.id) && sinceOn < CONFIG.CONTROLLER.ALIGN_EASE_IN_S * 1000);
         const level = drying ? ventBindingNow.alignHighPercent : ventBindingNow.alignLowPercent;
         ventilationSpeed = temperatureLead ? Math.max(level, ventilationSpeed ?? 0) : level;
         alignedReason = `aligned: dehumidifier ${drying ? 'drying' : 'resting'} (${Math.round(powerW)} W)`;

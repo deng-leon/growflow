@@ -2,6 +2,12 @@
 
 All notable changes to the GrowFlow Home Assistant Add-on will be documented in this file.
 
+## [v1.8.7] - 2026-12-05
+
+### Changed
+
+- Aligned ventilation eases in: right after the dehumidifier starts, the fan keeps the drying level until the compressor draws power for the first time (max 5 min, `CONTROLLER_ALIGN_EASE_IN_S`); the rest level only applies to later rests in the cycle
+
 ## [v1.8.6] - 2026-12-05
 
 ### Fixed

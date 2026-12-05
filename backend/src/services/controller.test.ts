@@ -818,6 +818,19 @@ describe('Controller', () => {
     return { controller, callService, states };
   };
 
+  test('aligned mode eases in: a freshly started dehumidifier keeps the air flowing until its first drying phase', async () => {
+    const { controller, callService, states } = alignedSetup('31');
+    states[3] = { ...states[3], last_changed: '2026-01-01T09:59:30Z' };
+    await controller.tick();
+    expect(callService).toHaveBeenCalledWith('fan', 'set_percentage', { entity_id: 'fan.vent', percentage: 40 });
+    states[2] = { ...states[2], state: '288' };
+    await controller.tick();
+    states[2] = { ...states[2], state: '31' };
+    states[5] = { ...states[5], attributes: { percentage: 40 } };
+    await controller.tick();
+    expect(callService).toHaveBeenLastCalledWith('fan', 'set_percentage', { entity_id: 'fan.vent', percentage: 14 });
+  });
+
   test('aligned mode draws more air while the dehumidifier is drying and less while it rests', async () => {
     const { controller, callService, states } = alignedSetup('288');
     await controller.tick();
