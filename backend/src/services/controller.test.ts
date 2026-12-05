@@ -706,4 +706,27 @@ describe('Controller', () => {
     await controller.tick();
     expect(callService).toHaveBeenCalledWith('homeassistant', 'turn_off', { entity_id: 'switch.dehum' });
   });
+
+  test('dehumidifier floor marks it bottomed out immediately and stops it within target', async () => {
+    const callService = jest.fn().mockResolvedValue(undefined);
+    const now = new Date('2026-01-01T10:00:00Z');
+    const controller = new Controller({
+      haClient: { listEntities: async () => [
+        { entity_id: 'sensor.temp', state: '24', attributes: {}, last_updated: now.toISOString() },
+        { entity_id: 'sensor.rh', state: '54.5', attributes: {}, last_updated: now.toISOString() },
+        { entity_id: 'switch.dehum', state: 'on', attributes: {}, last_changed: '2026-01-01T09:00:00Z' },
+      ], callService } as any,
+      database: {
+        growArea: { findMany: jest.fn().mockResolvedValue([makeArea({
+          actuatorBindings: [{ ...binding('dehumidifier', 'switch.dehum'), floorHumidity: 54 }],
+          phaseSettings: [{ phaseName: 'Flowering', humidityMin: 40, humidityMax: 55 }],
+        })]) },
+        actionLog: { create: jest.fn() },
+      } as any,
+      clock: () => now,
+    });
+    await controller.tick();
+    await controller.tick();
+    expect(callService).toHaveBeenCalledWith('homeassistant', 'turn_off', { entity_id: 'switch.dehum' });
+  });
 });

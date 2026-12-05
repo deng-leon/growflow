@@ -405,7 +405,7 @@ export class Controller {
               : `Humidity ${humidity} outside target ${humidityBand.min}-${humidityBand.max}; VPD ${actualVpd.toFixed(2)} kPa`;
           }
           if (binding.role === 'dehumidifier') {
-            const track = this.trackDehumidifier(key, isOn, humidity, now);
+            const track = this.trackDehumidifier(key, isOn, humidity, now, binding.floorHumidity);
             if (track.bottomed && isOn && humidity <= humidityBand.max) {
               desired = false;
               reason = `dehumidifier bottomed out at ${humidity}%; within target, fan only`;
@@ -547,7 +547,7 @@ export class Controller {
     return (binding.speedEntityId && states.find((state) => state.entity_id === binding.speedEntityId)) || fallback;
   }
 
-  private trackDehumidifier(key: string, isOn: boolean, humidity: number, now: Date) {
+  private trackDehumidifier(key: string, isOn: boolean, humidity: number, now: Date, floor?: number | null) {
     const track = this.dehumidifierTrack.get(key);
     if (!isOn) {
       this.dehumidifierTrack.delete(key);
@@ -558,7 +558,8 @@ export class Controller {
       this.dehumidifierTrack.set(key, next);
       return next;
     }
-    track.bottomed = now.getTime() - track.since.getTime() >= CONFIG.CONTROLLER.DEHUMIDIFIER_PLATEAU_WINDOW_S * 1000;
+    track.bottomed = (floor != null && humidity <= floor + CONFIG.CONTROLLER.DEHUMIDIFIER_FLOOR_MARGIN_RH)
+      || now.getTime() - track.since.getTime() >= CONFIG.CONTROLLER.DEHUMIDIFIER_PLATEAU_WINDOW_S * 1000;
     return track;
   }
 

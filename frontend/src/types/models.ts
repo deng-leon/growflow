@@ -166,6 +166,7 @@ export interface AreaActuatorBinding {
   entityId: string;
   speedEntityId: string | null;
   maxSpeedPercent: number;
+  floorHumidity: number | null;
   algorithm: ActuatorAlgorithm;
   failSafe: ActuatorFailSafe;
   minOnSeconds: number;

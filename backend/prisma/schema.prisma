@@ -146,6 +146,7 @@ model AreaActuatorBinding {
   entityId      String
   speedEntityId String?
   maxSpeedPercent Int              @default(100)
+  floorHumidity Float?
   algorithm     ActuatorAlgorithm @default(hysteresis)
   failSafe      ActuatorFailSafe  @default(off)
   minOnSeconds  Int               @default(60)

@@ -127,6 +127,24 @@ const AreaActuatorBindings: React.FC<{ areaId: number }> = ({ areaId }) => {
                       )}
                     </>
                   )}
+                  {role === "dehumidifier" && (
+                    <TextField
+                      key={`floor-${binding.id}-${binding.floorHumidity}`}
+                      size="small"
+                      type="number"
+                      label="Floor RH % (device setpoint)"
+                      defaultValue={binding.floorHumidity ?? ""}
+                      inputProps={{ min: 0, max: 100, step: 1 }}
+                      onBlur={(event) => {
+                        const raw = event.target.value.trim();
+                        const value = raw === "" ? null : Number(raw);
+                        if (value === null || (Number.isFinite(value) && value >= 0 && value <= 100)) {
+                          setBinding.mutate({ areaId, role, data: { entityId: binding.entityId, floorHumidity: value } });
+                        }
+                      }}
+                      sx={{ width: 210 }}
+                    />
+                  )}
                   {binding.speedPercent != null && <Typography variant="caption">Speed {binding.speedPercent}%</Typography>}
                   <Typography variant="caption">{binding.state || "unknown"}</Typography>
                   <FormControl size="small" sx={{ minWidth: 110 }}>

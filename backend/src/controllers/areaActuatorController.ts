@@ -103,7 +103,7 @@ router.put("/:id/actuators/:role", async (req, res) => {
   try {
     const areaId = parseAreaId(req);
     const role = req.params.role;
-      const { entityId, speedEntityId, maxSpeedPercent, algorithm, failSafe, minOnSeconds, minOffSeconds, kp, ki, kd, windowSeconds } = req.body;
+      const { entityId, speedEntityId, maxSpeedPercent, floorHumidity, algorithm, failSafe, minOnSeconds, minOffSeconds, kp, ki, kd, windowSeconds } = req.body;
     if (!validRole(role)) return res.status(400).json({ error: "Invalid actuator role" });
     if (typeof entityId !== "string" || !entityId.trim()) return res.status(400).json({ error: "entityId is required" });
     if (speedEntityId !== undefined && speedEntityId !== null
@@ -115,6 +115,13 @@ router.put("/:id/actuators/:role", async (req, res) => {
     }
     if (maxSpeedPercent !== undefined && (!Number.isInteger(maxSpeedPercent) || maxSpeedPercent < 1 || maxSpeedPercent > 100)) {
       return res.status(400).json({ error: "maxSpeedPercent must be an integer between 1 and 100" });
+    }
+    if (floorHumidity !== undefined && floorHumidity !== null
+      && (typeof floorHumidity !== "number" || !Number.isFinite(floorHumidity) || floorHumidity < 0 || floorHumidity > 100)) {
+      return res.status(400).json({ error: "floorHumidity must be a number between 0 and 100 or null" });
+    }
+    if (floorHumidity != null && role !== "dehumidifier") {
+      return res.status(400).json({ error: "floorHumidity is only supported for the dehumidifier role" });
     }
     if (algorithm !== undefined && !ALGORITHMS.includes(algorithm)) return res.status(400).json({ error: "Invalid algorithm" });
     if (failSafe !== undefined && !FAIL_SAFES.includes(failSafe)) return res.status(400).json({ error: "Invalid fail-safe" });
@@ -129,8 +136,8 @@ router.put("/:id/actuators/:role", async (req, res) => {
     if (!(await areaExists(areaId))) return res.status(404).json({ error: "Area not found" });
     const binding = await prisma.areaActuatorBinding.upsert({
       where: { areaId_role: { areaId, role } },
-      create: { areaId, role, entityId: entityId.trim(), speedEntityId: speedEntityId?.trim() || null, ...(maxSpeedPercent !== undefined && { maxSpeedPercent }), ...(algorithm && { algorithm }), ...(failSafe && { failSafe }), ...(minOnSeconds !== undefined && { minOnSeconds }), ...(minOffSeconds !== undefined && { minOffSeconds }), ...(kp !== undefined && { kp }), ...(ki !== undefined && { ki }), ...(kd !== undefined && { kd }), ...(windowSeconds !== undefined && { windowSeconds }) },
-      update: { entityId: entityId.trim(), ...(speedEntityId !== undefined && { speedEntityId: speedEntityId?.trim() || null }), ...(maxSpeedPercent !== undefined && { maxSpeedPercent }), ...(algorithm !== undefined && { algorithm }), ...(failSafe !== undefined && { failSafe }), ...(minOnSeconds !== undefined && { minOnSeconds }), ...(minOffSeconds !== undefined && { minOffSeconds }), ...(kp !== undefined && { kp }), ...(ki !== undefined && { ki }), ...(kd !== undefined && { kd }), ...(windowSeconds !== undefined && { windowSeconds }) },
+      create: { areaId, role, entityId: entityId.trim(), speedEntityId: speedEntityId?.trim() || null, ...(maxSpeedPercent !== undefined && { maxSpeedPercent }), ...(floorHumidity != null && { floorHumidity }), ...(algorithm && { algorithm }), ...(failSafe && { failSafe }), ...(minOnSeconds !== undefined && { minOnSeconds }), ...(minOffSeconds !== undefined && { minOffSeconds }), ...(kp !== undefined && { kp }), ...(ki !== undefined && { ki }), ...(kd !== undefined && { kd }), ...(windowSeconds !== undefined && { windowSeconds }) },
+      update: { entityId: entityId.trim(), ...(speedEntityId !== undefined && { speedEntityId: speedEntityId?.trim() || null }), ...(maxSpeedPercent !== undefined && { maxSpeedPercent }), ...(floorHumidity !== undefined && { floorHumidity }), ...(algorithm !== undefined && { algorithm }), ...(failSafe !== undefined && { failSafe }), ...(minOnSeconds !== undefined && { minOnSeconds }), ...(minOffSeconds !== undefined && { minOffSeconds }), ...(kp !== undefined && { kp }), ...(ki !== undefined && { ki }), ...(kd !== undefined && { kd }), ...(windowSeconds !== undefined && { windowSeconds }) },
     });
     res.json(binding);
   } catch {

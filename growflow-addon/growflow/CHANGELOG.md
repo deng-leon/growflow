@@ -2,6 +2,12 @@
 
 All notable changes to the GrowFlow Home Assistant Add-on will be documented in this file.
 
+## [v1.4.0] - 2026-12-05
+
+### Added
+
+- Dehumidifier "Floor RH %" setting (actuator settings): enter the humidity you set on the device itself; the controller treats the dehumidifier as bottomed out once tent RH is within 1% of it (`CONTROLLER_DEHUMIDIFIER_FLOOR_MARGIN_RH`), instead of waiting for the plateau timer. Additive DB migration, existing data kept
+
 ## [v1.3.2] - 2026-12-05
 
 ### Changed
