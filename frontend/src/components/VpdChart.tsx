@@ -57,13 +57,6 @@ const VpdChart: React.FC<VpdChartProps> = ({ leafOffsetC, targets, night, readin
   const limits = [["Temperature", "°C", riskLimits("temperature", targets)], ["Humidity", " % RH", riskLimits("humidity", targets)], ["VPD", " kPa", riskLimits("vpd", targets)]] as const;
 
   const corridor = night ? null : targets;
-  const nightMin = night?.tempMin ?? TEMP_MIN;
-  const nightMax = night?.tempMax ?? TEMP_MAX;
-  const capPoints = night ? Array.from({ length: 41 }, (_, i) => {
-    const t = nightMin + (i / 40) * (nightMax - nightMin);
-    return [x(t), y(night.dewCapAt(t))] as const;
-  }) : [];
-
   const cells = useMemo(() => {
     const columns = 24;
     const rows = 18;
@@ -77,10 +70,12 @@ const VpdChart: React.FC<VpdChartProps> = ({ leafOffsetC, targets, night, readin
         y: PAD.top + (row / rows) * plotH,
         width: plotW / columns + 0.5,
         height: plotH / rows + 0.5,
-        fill: VPD_ZONE_COLORS[classifyVPD(calculateVPD(temp, rh, leafOffsetC))],
+        fill: night
+          ? (temp >= (night.tempMin ?? TEMP_MIN) && temp <= (night.tempMax ?? TEMP_MAX) && rh <= night.dewCapAt(temp) ? NIGHT_IN : NIGHT_OUT)
+          : VPD_ZONE_COLORS[classifyVPD(calculateVPD(temp, rh, leafOffsetC))],
       };
     });
-  }, [leafOffsetC, plotW, plotH]);
+  }, [leafOffsetC, plotW, plotH, night]);
 
   const contour = (vpd: number) => Array.from({ length: 41 }, (_, i) => {
     const temp = TEMP_MIN + (i / 40) * (TEMP_MAX - TEMP_MIN);
@@ -97,15 +92,9 @@ const VpdChart: React.FC<VpdChartProps> = ({ leafOffsetC, targets, night, readin
       <Box ref={ref} sx={{ borderRadius: 1.5, overflow: "hidden", bgcolor: "background.default", border: 1, borderColor: "divider" }}>
         <svg viewBox={`0 0 ${width} ${height}`} width="100%" height={height} role="img"
           aria-label="Temperature and humidity chart with VPD zones and the target VPD corridor" style={{ display: "block" }}>
-          {!night && cells.map((cell, index) => <rect key={index} {...cell} opacity={0.82} />)}
+          {cells.map((cell, index) => <rect key={index} {...cell} opacity={0.82} />)}
           {corridor?.vpdMin != null && <polyline points={contour(corridor.vpdMin)} fill="none" stroke="#fff" strokeWidth={2} strokeDasharray="7 4" />}
           {corridor?.vpdMax != null && <polyline points={contour(corridor.vpdMax)} fill="none" stroke="#fff" strokeWidth={2} strokeDasharray="7 4" />}
-          {night && (
-            <g>
-              <rect x={PAD.left} y={PAD.top} width={plotW} height={plotH} fill={NIGHT_OUT} />
-              <path d={`M${x(nightMin)},${PAD.top + plotH}L${capPoints.map(([px, py]) => `${px},${py}`).join("L")}L${x(nightMax)},${PAD.top + plotH}Z`} fill={NIGHT_IN} />
-            </g>
-          )}
           {temperature != null && (
             <g>
               <circle cx={dotX} cy={dotY} r={8} fill="#fff" stroke="#111" strokeWidth={2} />

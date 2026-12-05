@@ -2,6 +2,12 @@
 
 All notable changes to the GrowFlow Home Assistant Add-on will be documented in this file.
 
+## [v1.8.4] - 2026-12-05
+
+### Changed
+
+- Night VPD chart uses the same blocky grid as the day view (light blue in range, dark blue out of range), without lines
+
 ## [v1.8.3] - 2026-12-05
 
 ### Fixed
