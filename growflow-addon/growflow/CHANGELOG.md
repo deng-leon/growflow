@@ -2,6 +2,12 @@
 
 All notable changes to the GrowFlow Home Assistant Add-on will be documented in this file.
 
+## [v1.8.1] - 2026-12-05
+
+### Changed
+
+- At night the VPD chart and history replace the day overlays instead of adding to them: light blue = in range, dark blue = out of range, no lines; VPD has no night area
+
 ## [v1.8.0] - 2026-12-05
 
 ### Changed

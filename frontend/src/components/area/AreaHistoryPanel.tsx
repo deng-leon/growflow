@@ -35,8 +35,8 @@ const bandOf = (metric: RiskMetric, t: PhaseEnvTargets | null) =>
 
 export interface Marker { id: number; timestamp: string }
 
-const NIGHT_LINE = "#4da3ff";
-const NIGHT_SHADE = "#0a1a4a";
+const NIGHT_IN = "#6ec1ff";
+const NIGHT_OUT = "#12296b";
 
 // Day and night stretches inside [from, to] for a daily lights-on window.
 const lightIntervals = (from: number, to: number, window: LightWindow) => {
@@ -136,17 +136,17 @@ const Trends: React.FC<{ areaId: number; createdAt: string; ctx: TargetContext; 
                 <CartesianGrid stroke={theme.palette.divider} vertical={false} />
                 <XAxis dataKey="time" type="number" scale="time" domain={[win.start.getTime(), win.end.getTime()]} tickFormatter={tick} stroke={theme.palette.text.secondary} fontSize={12} tickLine={false} />
                 <YAxis domain={domain} stroke={theme.palette.text.secondary} fontSize={12} width={44} tickLine={false} axisLine={false} tickFormatter={(v) => `${Number(v).toFixed(metric === "vpd" ? 1 : 0)}`} />
-                {splitByLight && intervals.night.map(([a, b], i) => <ReferenceArea key={`n${i}`} x1={a} x2={b} fill={NIGHT_SHADE} fillOpacity={0.55} ifOverflow="hidden" />)}
+                {splitByLight && metric !== "vpd" && intervals.night.map(([a, b], i) => <ReferenceArea key={`n${i}`} x1={a} x2={b} fill={NIGHT_OUT} fillOpacity={0.6} ifOverflow="hidden" />)}
                 {lo != null && hi != null && (splitByLight
                   ? intervals.day.map(([a, b], i) => <ReferenceArea key={`d${i}`} x1={a} x2={b} y1={lo} y2={hi} fill={color} fillOpacity={0.14} ifOverflow="extendDomain" />)
                   : <ReferenceArea y1={lo} y2={hi} fill={color} fillOpacity={0.14} ifOverflow="extendDomain" />)}
-                {nightBand?.min != null && nightBand?.max != null && intervals.night.map(([a, b], i) => <ReferenceArea key={`nb${i}`} x1={a} x2={b} y1={nightBand.min as number} y2={nightBand.max as number} fill={NIGHT_LINE} fillOpacity={0.28} stroke={NIGHT_LINE} strokeOpacity={0.7} ifOverflow="extendDomain" />)}
+                {nightBand?.min != null && nightBand?.max != null && intervals.night.map(([a, b], i) => <ReferenceArea key={`nb${i}`} x1={a} x2={b} y1={nightBand.min as number} y2={nightBand.max as number} fill={NIGHT_IN} fillOpacity={0.45} ifOverflow="extendDomain" />)}
+                {metric === "humidity" && splitByLight && <Area dataKey="cap" baseValue={domain[0]} stroke="none" fill={NIGHT_IN} fillOpacity={0.45} connectNulls={false} isAnimationActive={false} />}
                 {[limits.min, limits.max].map((l, i) => (
                   <ReferenceLine key={i} y={l.value} stroke={risk} strokeDasharray="5 4" label={{ value: `${l.value}${spec.unit.trim() === "" ? "" : spec.unit}`, fill: risk, fontSize: 11, position: i ? "insideTopRight" : "insideBottomRight" }} />
                 ))}
                 {inRange.map((e) => <ReferenceLine key={e.id} x={new Date(e.timestamp).getTime()} stroke={theme.palette.warning.main} strokeDasharray="3 3" onClick={() => onMarkerClick(e.id)} style={{ cursor: "pointer" }} />)}
                 <Area dataKey="span" stroke="none" fill={color} fillOpacity={0.12} connectNulls isAnimationActive={false} />
-                {metric === "humidity" && splitByLight && <Line dataKey="cap" stroke={NIGHT_LINE} strokeWidth={2} strokeDasharray="6 3" dot={false} connectNulls={false} isAnimationActive={false} />}
                 <Line dataKey="avg" stroke={color} strokeWidth={2} dot={false} connectNulls isAnimationActive={false} />
                 <Tooltip
                   contentStyle={{ background: theme.palette.background.paper, border: `1px solid ${theme.palette.divider}`, borderRadius: 8 }}
@@ -157,7 +157,7 @@ const Trends: React.FC<{ areaId: number; createdAt: string; ctx: TargetContext; 
           )}
       <Stack direction="row" spacing={2} sx={{ mt: 0.5 }} flexWrap="wrap" useFlexGap>
         <Typography variant="caption" color="text.secondary"><Box component="span" sx={{ display: "inline-block", width: 10, height: 10, bgcolor: "primary.main", opacity: 0.3, borderRadius: 0.5, mr: 0.5 }} />{splitByLight ? "Day target" : "Target for current phase"}</Typography>
-        {splitByLight && <Typography variant="caption" color="text.secondary"><Box component="span" sx={{ display: "inline-block", width: 10, height: 10, bgcolor: NIGHT_SHADE, border: `1px solid ${NIGHT_LINE}`, borderRadius: 0.5, mr: 0.5 }} />Night (lights off){metric === "temperature" ? ": temperature band" : metric === "humidity" ? ": dew limit" : ": not enforced"}</Typography>}
+        {splitByLight && <Typography variant="caption" color="text.secondary"><Box component="span" sx={{ display: "inline-block", width: 10, height: 10, bgcolor: NIGHT_IN, border: "1px solid", borderColor: "divider", borderRadius: 0.5, mr: 0.5 }} />Night (lights off): {metric === "vpd" ? ": VPD not enforced" : ": light blue in range, dark blue out of range"}</Typography>}
         <Typography variant="caption" color="text.secondary"><Box component="span" sx={{ display: "inline-block", width: 14, borderTop: "2px dashed", borderColor: "error.main", mr: 0.5, verticalAlign: "middle" }} />Research limit</Typography>
         {inRange.length > 0 && <Typography variant="caption" color="text.secondary"><Box component="span" sx={{ display: "inline-block", width: 14, borderTop: "2px dashed", borderColor: "warning.main", mr: 0.5, verticalAlign: "middle" }} />Logged entry (click to open)</Typography>}
       </Stack>

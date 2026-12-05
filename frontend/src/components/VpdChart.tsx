@@ -25,8 +25,8 @@ export interface NightView {
   dewCapAt: (temperatureC: number) => number;
 }
 
-const NIGHT_LINE = "#4da3ff";
-const NIGHT_SHADE = "#0a1a4a";
+const NIGHT_IN = "#6ec1ff";
+const NIGHT_OUT = "#12296b";
 
 const useWidth = () => {
   const ref = useRef<HTMLDivElement>(null);
@@ -97,20 +97,13 @@ const VpdChart: React.FC<VpdChartProps> = ({ leafOffsetC, targets, night, readin
       <Box ref={ref} sx={{ borderRadius: 1.5, overflow: "hidden", bgcolor: "background.default", border: 1, borderColor: "divider" }}>
         <svg viewBox={`0 0 ${width} ${height}`} width="100%" height={height} role="img"
           aria-label="Temperature and humidity chart with VPD zones and the target VPD corridor" style={{ display: "block" }}>
-          {cells.map((cell, index) => <rect key={index} {...cell} opacity={0.82} />)}
+          {!night && cells.map((cell, index) => <rect key={index} {...cell} opacity={0.82} />)}
           {corridor?.vpdMin != null && <polyline points={contour(corridor.vpdMin)} fill="none" stroke="#fff" strokeWidth={2} strokeDasharray="7 4" />}
           {corridor?.vpdMax != null && <polyline points={contour(corridor.vpdMax)} fill="none" stroke="#fff" strokeWidth={2} strokeDasharray="7 4" />}
           {night && (
             <g>
-              <rect x={PAD.left} y={PAD.top} width={Math.max(0, x(nightMin) - PAD.left)} height={plotH} fill={NIGHT_SHADE} fillOpacity={0.62} />
-              <rect x={x(nightMax)} y={PAD.top} width={Math.max(0, PAD.left + plotW - x(nightMax))} height={plotH} fill={NIGHT_SHADE} fillOpacity={0.62} />
-              <path d={`M${capPoints.map(([px, py]) => `${px},${py}`).join("L")}L${x(nightMax)},${PAD.top}L${x(nightMin)},${PAD.top}Z`} fill={NIGHT_SHADE} fillOpacity={0.62} />
-              <line x1={x(nightMin)} x2={x(nightMin)} y1={PAD.top} y2={PAD.top + plotH} stroke={NIGHT_LINE} strokeWidth={2} />
-              <line x1={x(nightMax)} x2={x(nightMax)} y1={PAD.top} y2={PAD.top + plotH} stroke={NIGHT_LINE} strokeWidth={2} />
-              <polyline points={capPoints.map(([px, py]) => `${px},${py}`).join(" ")} fill="none" stroke={NIGHT_LINE} strokeWidth={2.5} />
-              <text x={x(nightMax) - 6} y={capPoints[capPoints.length - 1][1] - 6} textAnchor="end" fontSize={11} fontWeight={700} fill="#fff" stroke={NIGHT_SHADE} strokeWidth={3} paintOrder="stroke">dew limit</text>
-              <text x={x(nightMin) + 5} y={PAD.top + plotH - 6} fontSize={11} fontWeight={700} fill="#fff" stroke={NIGHT_SHADE} strokeWidth={3} paintOrder="stroke">{night.tempMin ?? ""}°C</text>
-              <text x={x(nightMax) - 5} y={PAD.top + plotH - 6} textAnchor="end" fontSize={11} fontWeight={700} fill="#fff" stroke={NIGHT_SHADE} strokeWidth={3} paintOrder="stroke">{night.tempMax ?? ""}°C</text>
+              <rect x={PAD.left} y={PAD.top} width={plotW} height={plotH} fill={NIGHT_OUT} />
+              <path d={`M${x(nightMin)},${PAD.top + plotH}L${capPoints.map(([px, py]) => `${px},${py}`).join("L")}L${x(nightMax)},${PAD.top + plotH}Z`} fill={NIGHT_IN} />
             </g>
           )}
           {temperature != null && (
@@ -126,7 +119,7 @@ const VpdChart: React.FC<VpdChartProps> = ({ leafOffsetC, targets, night, readin
         </svg>
       </Box>
       <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mt: 1.25 }}>
-        <Legend swatch={<Swatch border={night ? NIGHT_LINE : "#fff"} dashed={!night} fill={night ? NIGHT_SHADE : undefined} />} label={night ? "Night: temperature band and dew limit (VPD not enforced)" : corridor?.vpdMin != null ? `Target VPD ${corridor.vpdMin}–${corridor.vpdMax} kPa` : "VPD corridor"} />
+        <Legend swatch={night ? <Box sx={{ width: 16, height: 10, borderRadius: 0.5, bgcolor: NIGHT_IN, border: "1px solid", borderColor: "divider" }} /> : <Swatch border="#fff" dashed />} label={night ? "Night: light blue = temperature in range and under the dew limit, dark blue = out of range (VPD not enforced)" : corridor?.vpdMin != null ? `Target VPD ${corridor.vpdMin}–${corridor.vpdMax} kPa` : "VPD corridor"} />
         {liveVpd != null && <Chip size="small" variant="outlined" label={`Now ${liveVpd.toFixed(2)} kPa`} />}
         <Tooltip arrow placement="top" title={
           <Box sx={{ p: 0.5 }}>
@@ -142,7 +135,7 @@ const VpdChart: React.FC<VpdChartProps> = ({ leafOffsetC, targets, night, readin
         </Tooltip>
       </Stack>
       <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
-        Background: under 0.4 kPa under-transpiration · 0.4–0.8 propagation · 0.8–1.2 vegetative · 1.2–1.6 flowering · over 1.6 danger (leaf {leafOffsetC > 0 ? "+" : ""}{leafOffsetC} °C).
+        {night ? "Lights off: only temperature and the dew limit are monitored." : <>Background: under 0.4 kPa under-transpiration · 0.4–0.8 propagation · 0.8–1.2 vegetative · 1.2–1.6 flowering · over 1.6 danger (leaf {leafOffsetC > 0 ? "+" : ""}{leafOffsetC} °C).</>}
       </Typography>
     </Box>
   );
