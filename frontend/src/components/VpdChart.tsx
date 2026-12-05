@@ -1,191 +1,131 @@
-import React, { useMemo, useRef, useState } from "react";
-import { Box, Button, Chip, Stack, TextField, Typography } from "@mui/material";
-import { AreaSensorReading } from "../types/models";
-import {
-  calculateVPD,
-  classifyVPD,
-  relativeHumidityForVPD,
-  VPD_ZONE_COLORS,
-} from "../utils/vpd";
+import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Box, Chip, IconButton, Stack, Tooltip, Typography, useTheme } from "@mui/material";
+import { InfoOutlined } from "@mui/icons-material";
+import { AreaSensorReading, PhaseEnvTargets } from "../types/models";
+import { riskLimits } from "../utils/climateRisk";
+import { calculateVPD, classifyVPD, relativeHumidityForVPD, VPD_ZONE_COLORS } from "../utils/vpd";
 
 const TEMP_MIN = 15;
 const TEMP_MAX = 35;
 const RH_MIN = 20;
 const RH_MAX = 100;
-const WIDTH = 720;
-const HEIGHT = 330;
-const PADDING = { left: 48, right: 16, top: 16, bottom: 38 };
-const PLOT_WIDTH = WIDTH - PADDING.left - PADDING.right;
-const PLOT_HEIGHT = HEIGHT - PADDING.top - PADDING.bottom;
-
-const presets: Record<string, [number, number]> = {
-  seedling: [0.4, 0.8],
-  clone: [0.4, 0.8],
-  veg: [0.8, 1.2],
-  vegetative: [0.8, 1.2],
-  flower: [1.2, 1.6],
-  flowering: [1.2, 1.6],
-};
-
-const xForTemperature = (temperature: number) =>
-  PADDING.left + ((temperature - TEMP_MIN) / (TEMP_MAX - TEMP_MIN)) * PLOT_WIDTH;
-const yForHumidity = (humidity: number) =>
-  PADDING.top + ((RH_MAX - humidity) / (RH_MAX - RH_MIN)) * PLOT_HEIGHT;
-const temperatureForX = (x: number) =>
-  TEMP_MIN + ((x - PADDING.left) / PLOT_WIDTH) * (TEMP_MAX - TEMP_MIN);
-const humidityForY = (y: number) =>
-  RH_MAX - ((y - PADDING.top) / PLOT_HEIGHT) * (RH_MAX - RH_MIN);
+const PAD = { left: 44, right: 12, top: 12, bottom: 34 };
 
 export interface VpdChartProps {
   leafOffsetC: number;
-  vpdMin: number | null | undefined;
-  vpdMax: number | null | undefined;
-  phaseName: string;
+  targets: PhaseEnvTargets | null;
   readings?: AreaSensorReading[];
-  onLeafOffsetChange: (value: number) => void;
-  onCorridorChange: (min: number, max: number) => void;
 }
 
-const VpdChart: React.FC<VpdChartProps> = ({
-  leafOffsetC,
-  vpdMin,
-  vpdMax,
-  phaseName,
-  readings = [],
-  onLeafOffsetChange,
-  onCorridorChange,
-}) => {
-  const [dragging, setDragging] = useState<"min" | "max" | null>(null);
-  const svgRef = useRef<SVGSVGElement>(null);
-  const min = vpdMin ?? 0.8;
-  const max = vpdMax ?? 1.2;
-  const temperature = readings.find((reading) => reading.role === "temperature")?.value ?? null;
-  const humidity = readings.find((reading) => reading.role === "humidity")?.value ?? null;
-  const liveVpd = temperature != null && humidity != null
-    ? calculateVPD(temperature, humidity, leafOffsetC)
-    : null;
+const useWidth = () => {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(640);
+  useLayoutEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.max(280, Math.round(entry.contentRect.width))));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, width] as const;
+};
+
+const VpdChart: React.FC<VpdChartProps> = ({ leafOffsetC, targets, readings = [] }) => {
+  const theme = useTheme();
+  const [ref, width] = useWidth();
+  const height = Math.round(Math.min(380, Math.max(250, width * 0.56)));
+  const plotW = width - PAD.left - PAD.right;
+  const plotH = height - PAD.top - PAD.bottom;
+  const x = (t: number) => PAD.left + ((Math.min(TEMP_MAX, Math.max(TEMP_MIN, t)) - TEMP_MIN) / (TEMP_MAX - TEMP_MIN)) * plotW;
+  const y = (rh: number) => PAD.top + ((RH_MAX - Math.min(RH_MAX, Math.max(RH_MIN, rh))) / (RH_MAX - RH_MIN)) * plotH;
+
+  const temperature = readings.find((r) => r.role === "temperature")?.value ?? null;
+  const humidity = readings.find((r) => r.role === "humidity")?.value ?? null;
+  const liveVpd = temperature != null && humidity != null ? calculateVPD(temperature, humidity, leafOffsetC) : null;
+
+  const limits = [["Temperature", "°C", riskLimits("temperature", targets)], ["Humidity", " % RH", riskLimits("humidity", targets)], ["VPD", " kPa", riskLimits("vpd", targets)]] as const;
 
   const cells = useMemo(() => {
-    const columns = 20;
-    const rows = 16;
+    const columns = 24;
+    const rows = 18;
     return Array.from({ length: columns * rows }, (_, index) => {
       const column = index % columns;
       const row = Math.floor(index / columns);
       const temp = TEMP_MIN + ((column + 0.5) / columns) * (TEMP_MAX - TEMP_MIN);
       const rh = RH_MAX - ((row + 0.5) / rows) * (RH_MAX - RH_MIN);
       return {
-        x: PADDING.left + (column / columns) * PLOT_WIDTH,
-        y: PADDING.top + (row / rows) * PLOT_HEIGHT,
-        width: PLOT_WIDTH / columns + 0.5,
-        height: PLOT_HEIGHT / rows + 0.5,
+        x: PAD.left + (column / columns) * plotW,
+        y: PAD.top + (row / rows) * plotH,
+        width: plotW / columns + 0.5,
+        height: plotH / rows + 0.5,
         fill: VPD_ZONE_COLORS[classifyVPD(calculateVPD(temp, rh, leafOffsetC))],
       };
     });
-  }, [leafOffsetC]);
+  }, [leafOffsetC, plotW, plotH]);
 
-  const contourPoints = (vpd: number) =>
-    Array.from({ length: 41 }, (_, index) => {
-      const temp = TEMP_MIN + (index / 40) * (TEMP_MAX - TEMP_MIN);
-      const rh = relativeHumidityForVPD(temp, vpd, leafOffsetC);
-      return `${xForTemperature(temp)},${yForHumidity(rh)}`;
-    }).join(" ");
+  const contour = (vpd: number) => Array.from({ length: 41 }, (_, i) => {
+    const temp = TEMP_MIN + (i / 40) * (TEMP_MAX - TEMP_MIN);
+    return `${x(temp)},${y(relativeHumidityForVPD(temp, vpd, leafOffsetC))}`;
+  }).join(" ");
 
-  const updateFromPointer = (event: React.PointerEvent<SVGSVGElement>) => {
-    if (!dragging || !svgRef.current) return;
-    const rect = svgRef.current.getBoundingClientRect();
-    const y = ((event.clientY - rect.top) / rect.height) * HEIGHT;
-    const temp = temperatureForX(PADDING.left + PLOT_WIDTH / 2);
-    const rh = humidityForY(y);
-    const value = Math.max(0, Math.min(3, calculateVPD(temp, rh, leafOffsetC)));
-    if (dragging === "min") onCorridorChange(Math.min(value, max - 0.05), max);
-    else onCorridorChange(min, Math.max(value, min + 0.05));
-  };
-
-  const endDrag = () => setDragging(null);
-
-  const applyPreset = () => {
-    const key = phaseName.toLowerCase();
-    const preset = Object.entries(presets).find(([name]) => key.includes(name))?.[1] ?? presets.veg;
-    onCorridorChange(preset[0], preset[1]);
-  };
+  const dotX = x(temperature ?? 25);
+  const dotY = y(humidity ?? 60);
+  const labelLeft = dotX > PAD.left + plotW * 0.62;
+  const axis = theme.palette.text.secondary;
 
   return (
-    <Box sx={{ mt: 2 }}>
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} alignItems={{ sm: "center" }} sx={{ mb: 1 }}>
-        <Typography variant="subtitle2">VPD corridor</Typography>
-        <TextField
-          size="small"
-          type="number"
-          label="Leaf offset (°C)"
-          value={leafOffsetC}
-          onChange={(event) => onLeafOffsetChange(Number(event.target.value))}
-          inputProps={{ step: 0.5 }}
-          sx={{ width: 145 }}
-        />
-        <Button size="small" variant="outlined" onClick={applyPreset}>Use phase preset</Button>
-        <Chip size="small" label={`${min.toFixed(2)}–${max.toFixed(2)} kPa`} color="success" variant="outlined" />
-      </Stack>
-      <Box sx={{ overflowX: "auto", borderRadius: 1, bgcolor: "background.default" }}>
-        <svg
-          ref={svgRef}
-          viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-          role="img"
-          aria-label="Temperature and relative humidity VPD chart"
-          style={{ display: "block", width: "100%", minWidth: 560, touchAction: "none" }}
-          onPointerMove={updateFromPointer}
-          onPointerUp={endDrag}
-          onPointerLeave={endDrag}
-        >
-          {cells.map((cell, index) => <rect key={index} {...cell} opacity={0.8} />)}
-          <polyline points={contourPoints(min)} fill="none" stroke="#fff" strokeWidth="3" strokeDasharray="7 4" />
-          <polyline points={contourPoints(max)} fill="none" stroke="#fff" strokeWidth="3" strokeDasharray="7 4" />
-          <polyline points={contourPoints(min)} fill="none" stroke="#185abc" strokeWidth="1" />
-          <polyline points={contourPoints(max)} fill="none" stroke="#185abc" strokeWidth="1" />
-          <text x={PADDING.left + 5} y={PADDING.top + 14} fill="white" fontSize="12">RH %</text>
-          {[15, 20, 25, 30, 35].map((value) => (
-            <text key={value} x={xForTemperature(value)} y={HEIGHT - 12} fill="white" fontSize="11" textAnchor="middle">{value}°C</text>
-          ))}
-          {[20, 40, 60, 80, 100].map((value) => (
-            <text key={value} x={PADDING.left - 8} y={yForHumidity(value) + 4} fill="white" fontSize="11" textAnchor="end">{value}</text>
-          ))}
-          <circle
-            cx={xForTemperature(temperature ?? 25)}
-            cy={yForHumidity(humidity ?? 60)}
-            r="7"
-            fill="#fff"
-            stroke="#111"
-            strokeWidth="2"
-            opacity={temperature != null && humidity != null ? 1 : 0.35}
-          />
-          <circle cx={xForTemperature(temperature ?? 25)} cy={yForHumidity(humidity ?? 60)} r="2.5" fill="#111" opacity={temperature != null && humidity != null ? 1 : 0.35} />
-          <circle
-            cx={xForTemperature(25)}
-            cy={yForHumidity(relativeHumidityForVPD(25, min, leafOffsetC))}
-            r="8"
-            fill="#185abc"
-            stroke="white"
-            strokeWidth="2"
-            cursor="ns-resize"
-            onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); setDragging("min"); }}
-          />
-          <circle
-            cx={xForTemperature(25)}
-            cy={yForHumidity(relativeHumidityForVPD(25, max, leafOffsetC))}
-            r="8"
-            fill="#185abc"
-            stroke="white"
-            strokeWidth="2"
-            cursor="ns-resize"
-            onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); setDragging("max"); }}
-          />
+    <Box>
+      <Box ref={ref} sx={{ borderRadius: 1.5, overflow: "hidden", bgcolor: "background.default", border: 1, borderColor: "divider" }}>
+        <svg viewBox={`0 0 ${width} ${height}`} width="100%" height={height} role="img"
+          aria-label="Temperature and humidity chart with VPD zones and the target VPD corridor" style={{ display: "block" }}>
+          {cells.map((cell, index) => <rect key={index} {...cell} opacity={0.82} />)}
+          {targets?.vpdMin != null && <polyline points={contour(targets.vpdMin)} fill="none" stroke="#fff" strokeWidth={2} strokeDasharray="7 4" />}
+          {targets?.vpdMax != null && <polyline points={contour(targets.vpdMax)} fill="none" stroke="#fff" strokeWidth={2} strokeDasharray="7 4" />}
+          {temperature != null && (
+            <g>
+              <circle cx={dotX} cy={dotY} r={8} fill="#fff" stroke="#111" strokeWidth={2} />
+              <circle cx={dotX} cy={dotY} r={2.5} fill="#111" />
+              <text x={dotX + (labelLeft ? -13 : 13)} y={dotY + 4} textAnchor={labelLeft ? "end" : "start"} fontSize={12} fontWeight={700}
+                fill="#fff" stroke="#111" strokeWidth={3} paintOrder="stroke">{temperature.toFixed(1)}°C · {humidity?.toFixed(0)}%</text>
+            </g>
+          )}
+          {[15, 20, 25, 30, 35].map((t) => <text key={t} x={x(t)} y={height - 12} fill={axis} fontSize={11} textAnchor="middle">{t}°C</text>)}
+          {[20, 40, 60, 80, 100].map((rh) => <text key={rh} x={PAD.left - 7} y={y(rh) + 4} fill={axis} fontSize={11} textAnchor="end">{rh}%</text>)}
         </svg>
       </Box>
-      <Typography variant="caption" color="text.secondary">
-        Background zones: &lt;0.4 under-transpiration · 0.4–0.8 propagation · 0.8–1.2 vegetative · 1.2–1.6 flowering · &gt;1.6 danger.
-        {liveVpd != null && ` Live VPD: ${liveVpd.toFixed(2)} kPa.`}
+      <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mt: 1.25 }}>
+        <Legend swatch={<Swatch border="#fff" dashed />} label={targets?.vpdMin != null ? `Target VPD ${targets.vpdMin}–${targets.vpdMax} kPa` : "VPD corridor"} />
+        {liveVpd != null && <Chip size="small" variant="outlined" label={`Now ${liveVpd.toFixed(2)} kPa`} />}
+        <Tooltip arrow placement="top" title={
+          <Box sx={{ p: 0.5 }}>
+            <Typography variant="caption" component="div" sx={{ fontWeight: 700, mb: 0.75 }}>Research limits for this phase</Typography>
+            {limits.map(([name, unit, l]) => (
+              <Typography key={name} variant="caption" component="div" sx={{ mb: 0.75 }}>
+                <b>{name} {l.min.value}–{l.max.value}{unit}</b><br />{l.min.why}<br />{l.max.why}
+              </Typography>
+            ))}
+          </Box>
+        }>
+          <IconButton size="small" aria-label="About the research limits"><InfoOutlined fontSize="small" /></IconButton>
+        </Tooltip>
+      </Stack>
+      <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
+        Background: under 0.4 kPa under-transpiration · 0.4–0.8 propagation · 0.8–1.2 vegetative · 1.2–1.6 flowering · over 1.6 danger (leaf {leafOffsetC > 0 ? "+" : ""}{leafOffsetC} °C).
       </Typography>
     </Box>
   );
 };
+
+const Legend: React.FC<{ swatch: React.ReactNode; label: string }> = ({ swatch, label }) => (
+  <Stack direction="row" spacing={0.75} alignItems="center">
+    {swatch}
+    <Typography variant="caption" color="text.secondary">{label}</Typography>
+  </Stack>
+);
+
+const Swatch: React.FC<{ border: string; fill?: string; dashed?: boolean }> = ({ border, fill, dashed }) => (
+  <Box sx={{ width: 16, height: 12, borderRadius: 0.5, border: `2px ${dashed ? "dashed" : "solid"} ${border}`, bgcolor: fill ?? "transparent", boxSizing: "border-box",
+    filter: border === "#fff" ? "drop-shadow(0 0 1px rgba(0,0,0,0.6))" : undefined }} />
+);
 
 export default VpdChart;

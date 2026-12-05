@@ -1,7 +1,7 @@
 import { Router, Request, Response } from "express";
 import { prisma } from "../database";
 import { createPlantPhases, getCurrentPhase } from "../utils/phaseUtils";
-import { pickEnvTargets } from "../types/phase";
+import { pickEnvTargets, STAGE_SPLITS } from "../types/phase";
 
 const router = Router();
 
@@ -163,6 +163,60 @@ router.put("/:id/phases", async (req: Request, res: Response) => {
   } catch (error: any) {
     console.error("Failed to update plant phases:", error);
     res.status(500).json({ error: "Failed to update plant phases" });
+  }
+});
+
+router.post("/:id/transition", async (req: Request, res: Response) => {
+  try {
+    const id = parseInt(req.params.id);
+    const phaseId = Number(req.body.phaseId);
+    const phases = await prisma.plantPhase.findMany({ where: { plantId: id }, orderBy: { sortOrder: "asc" } });
+    const target = phases.findIndex((p) => p.id === phaseId);
+    if (target < 0) return res.status(404).json({ error: "Phase not found for this plant" });
+    const now = new Date();
+    await prisma.$transaction(phases.map((p, i) => prisma.plantPhase.update({
+      where: { id: p.id },
+      data: i < target
+        ? { isActive: false, isCompleted: true, startDate: p.startDate ?? now }
+        : i === target
+          ? { isActive: true, isCompleted: false, startDate: p.isActive && p.startDate ? p.startDate : now }
+          : { isActive: false, isCompleted: false, startDate: null },
+    })));
+    res.json(serializePlant(await prisma.plant.findUnique({ where: { id }, include: plantIncludes })));
+  } catch (error: any) {
+    console.error("🔴 [Plants] Failed to change phase:", error.message);
+    res.status(500).json({ error: "Failed to change phase" });
+  }
+});
+
+router.post("/:id/phases/:phaseId/split", async (req: Request, res: Response) => {
+  try {
+    const id = parseInt(req.params.id);
+    const phaseId = parseInt(req.params.phaseId);
+    const phase = await prisma.plantPhase.findFirst({ where: { id: phaseId, plantId: id } });
+    if (!phase) return res.status(404).json({ error: "Phase not found for this plant" });
+    const stages = STAGE_SPLITS[phase.name];
+    if (!stages) return res.status(400).json({ error: `No finer stages are defined for ${phase.name}` });
+    if (phase.isCompleted) return res.status(400).json({ error: "Completed phases cannot be split" });
+    const scale = (days: number, share: number) => Math.max(1, Math.round(days * share));
+    await prisma.$transaction([
+      prisma.plantPhase.updateMany({ where: { plantId: id, sortOrder: { gt: phase.sortOrder } }, data: { sortOrder: { increment: stages.length - 1 } } }),
+      prisma.plantPhase.update({
+        where: { id: phase.id },
+        data: { name: stages[0].name, durationMin: scale(phase.durationMin, stages[0].share), durationMax: scale(phase.durationMax, stages[0].share),
+          ...pickEnvTargets({ ...stages[0], lightOnHours: stages[0].lightOnHours ?? phase.lightOnHours }) },
+      }),
+      ...stages.slice(1).map((stage, i) => prisma.plantPhase.create({
+        data: { plantId: id, name: stage.name, sortOrder: phase.sortOrder + i + 1,
+          durationMin: scale(phase.durationMin, stage.share), durationMax: scale(phase.durationMax, stage.share),
+          isActive: false, isCompleted: false, startDate: null,
+          ...pickEnvTargets({ ...stage, lightOnHours: stage.lightOnHours ?? phase.lightOnHours }) },
+      })),
+    ]);
+    res.json(serializePlant(await prisma.plant.findUnique({ where: { id }, include: plantIncludes })));
+  } catch (error: any) {
+    console.error("🔴 [Plants] Failed to split phase:", error.message);
+    res.status(500).json({ error: "Failed to split phase" });
   }
 });
 

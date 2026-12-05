@@ -116,3 +116,22 @@ export const mergeEnvTargets = (
     lightOnHours: p.lightOnHours ?? f.lightOnHours,
   };
 };
+
+// Finer-grained stages a phase can be split into. `share` is the fraction of the parent phase's
+// duration; a null lightOnHours inherits the parent's. Data only: nothing branches on these names.
+export interface StageTemplate extends PhaseEnvTargets {
+  name: string;
+  share: number;
+}
+
+export const STAGE_SPLITS: Record<string, StageTemplate[]> = {
+  Vegetation: [
+    { name: 'Early Veg', share: 0.4, vpdMin: 0.8, vpdMax: 1.1, tempMin: 22, tempMax: 27, humidityMin: 60, humidityMax: 70, lightOnHours: null },
+    { name: 'Late Veg', share: 0.6, vpdMin: 0.9, vpdMax: 1.25, tempMin: 22, tempMax: 28, humidityMin: 55, humidityMax: 65, lightOnHours: null },
+  ],
+  Flowering: [
+    { name: 'Early Flower', share: 0.3, vpdMin: 1.0, vpdMax: 1.3, tempMin: 22, tempMax: 26, humidityMin: 50, humidityMax: 60, lightOnHours: null },
+    { name: 'Mid Flower', share: 0.4, vpdMin: 1.2, vpdMax: 1.5, tempMin: 21, tempMax: 26, humidityMin: 45, humidityMax: 55, lightOnHours: null },
+    { name: 'Late Flower', share: 0.3, vpdMin: 1.3, vpdMax: 1.6, tempMin: 20, tempMax: 25, humidityMin: 40, humidityMax: 50, lightOnHours: null },
+  ],
+};

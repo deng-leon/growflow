@@ -1,13 +1,18 @@
 import React, { useState, useMemo } from "react";
 import { useParams } from "react-router-dom";
-import { Typography, Paper, Box, Tabs, Tab, Chip, Fab, Button } from "@mui/material";
-import { Add, Download } from "@mui/icons-material";
+import { Typography, Paper, Box, Tabs, Tab, Chip, Button, Stack, Autocomplete, TextField } from "@mui/material";
+import { Download, LocalFlorist } from "@mui/icons-material";
 import JSZip from "jszip";
 import { saveAs } from "file-saver";
 import { usePlant, useCreateEvent, useUpdateEvent, useDeleteEvent, useUpdatePlant } from "@/hooks/usePlants";
 import { Plant, PlantEvent, PlantPhase } from "@/types/models";
 import { apiService, getPhotoUrl } from "@/services/api";
-import DynamicPlantTimeline from "@/components/DynamicPlantTimeline";
+import PlantTimelineCard from "@/components/plant/PlantTimelineCard";
+import GlanceCards from "@/components/area/GlanceCards";
+import AreaHistoryPanel from "@/components/area/AreaHistoryPanel";
+import VpdChart from "@/components/VpdChart";
+import { useAreas, useAreaSensorReadings, useAreaActuatorBindings, useAssignPlantToArea } from "@/hooks/useAreas";
+import { resolveAreaTargets } from "@/utils/plantEnvironment";
 import PlantHeader from "@/components/PlantHeader";
 import EventCard from "@/components/EventCard";
 import EventDialog, { EVENT_META, EventFormData } from "@/components/EventDialog";
@@ -33,6 +38,11 @@ const PlantDetail: React.FC = () => {
   const deleteEvent = useDeleteEvent();
   const updatePlant = useUpdatePlant();
 
+  const areas = useAreas();
+  const assign = useAssignPlantToArea();
+  const readings = useAreaSensorReadings(plant?.areaId ?? undefined);
+  const actuators = useAreaActuatorBindings(plant?.areaId ?? undefined);
+  const { targets, groups } = useMemo(() => resolveAreaTargets(plant ? [plant] : []), [plant]);
   const [tabValue, setTabValue] = useState(0);
   const [eventDialog, setEventDialog] = useState<{ open: boolean; event: PlantEvent | null }>({ open: false, event: null });
   const [editPlantDialog, setEditPlantDialog] = useState(false);
@@ -180,98 +190,101 @@ const PlantDetail: React.FC = () => {
   if (error) return <Typography>Error loading plant</Typography>;
   if (!plant) return <Typography>Plant not found</Typography>;
 
+  const area = plant.area;
+  const lightBinding = actuators.data?.find((b) => b.role === "light");
+  const markers = (plant.events || []).map((e) => ({ id: e.id, timestamp: e.timestamp }));
+
   return (
-    <Box>
-      <PlantHeader plant={plant} onEditClick={() => setEditPlantDialog(true)} />
+    <Stack spacing={2.5} sx={{ pb: { xs: 10, md: 8 } }}>
+      <PlantHeader plant={plant} onEditClick={() => setEditPlantDialog(true)} onLogClick={() => openEventDialog("watering")} />
 
-      <Box sx={{ display: "flex", gap: 3, flexDirection: { xs: "column", md: "row" } }}>
-        <Box sx={{ width: { xs: "100%", md: 340 }, flexShrink: 0 }}>
-          <Paper sx={{ p: 3 }}>
-            <DynamicPlantTimeline plant={plant} />
+      {area ? (
+        <GlanceCards groups={groups} targets={targets} readings={readings.data}
+          fallback={{ temperature: null, humidity: null, vpd: null }} lightBinding={lightBinding} lightSchedule={area.lightSchedule} leafOffsetC={area.leafOffsetC ?? -2} />
+      ) : null}
+
+      <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: area ? "minmax(0, 7fr) minmax(0, 5fr)" : "minmax(0, 1fr)" }, alignItems: "stretch" }}>
+        {area ? (
+          <Paper sx={{ p: 2.5, height: "100%" }}>
+            <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 1.5 }}>
+              <Typography variant="h6" sx={{ mr: 1 }}>Climate target</Typography>
+              {groups.map((g) => <Chip key={g.key} size="small" variant="outlined" label={g.name} />)}
+            </Stack>
+            <VpdChart leafOffsetC={area.leafOffsetC ?? -2} targets={targets} readings={readings.data} />
           </Paper>
-        </Box>
-
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Paper>
-            <Tabs value={tabValue} onChange={(_, v) => setTabValue(v)}>
-              <Tab label={`Journal (${plant.events?.length || 0})`} />
-              <Tab label={`Gallery (${totalPhotos})`} disabled={totalPhotos === 0} />
-            </Tabs>
-
-            <TabPanel value={tabValue} index={0}>
-              {eventsByPhase.length === 0 ? (
-                <Typography color="textSecondary">No events logged yet</Typography>
-              ) : (
-                <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
-                  {eventsByPhase.map((group) => (
-                    <Box key={group.phase.id}>
-                      <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1.5 }}>
-                        <Typography variant="overline" fontWeight={600} sx={{ letterSpacing: 1.5, color: "text.secondary" }}>
-                          {group.phase.name}
-                        </Typography>
-                        {group.phase.startDate && (
-                          <Typography variant="caption" color="textSecondary">
-                            — {new Date(group.phase.startDate).toLocaleDateString()}
-                          </Typography>
-                        )}
-                        <Chip label={group.events.length} size="small" variant="outlined" sx={{ height: 20, fontSize: "0.7rem" }} />
-                      </Box>
-                      {group.events.length === 0 ? (
-                        <Typography variant="body2" color="textSecondary" sx={{ pl: 0.5 }}>No events in this phase</Typography>
-                      ) : (
-                        <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
-                          {group.events.map((event) => (
-                            <EventCard key={event.id} event={event} onEdit={handleEditEvent} />
-                          ))}
-                        </Box>
-                      )}
-                    </Box>
-                  ))}
-                </Box>
-              )}
-            </TabPanel>
-
-            <TabPanel value={tabValue} index={1}>
-              <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 2 }}>
-                <Button
-                  variant="outlined"
-                  size="small"
-                  startIcon={<Download />}
-                  onClick={handleDownloadPhotos}
-                  disabled={allPhotos.length === 0 || downloading}
-                >
-                  {downloading ? "Zipping…" : "Download All Photos"}
-                </Button>
-              </Box>
-              <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
-                {galleryByPhase.map((group) => (
-                  <Box key={group.name}>
-                    <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1 }}>
-                      <Typography variant="overline" fontWeight={600} sx={{ letterSpacing: 1.5, color: "text.secondary" }}>
-                        {group.name}
-                      </Typography>
-                      {group.startDate && (
-                        <Typography variant="caption" color="textSecondary">
-                          — {new Date(group.startDate).toLocaleDateString()}
-                        </Typography>
-                      )}
-                    </Box>
-                    <PhotoGallery photos={group.photos} variant="grid" thumbSize={140} />
-                  </Box>
-                ))}
-              </Box>
-            </TabPanel>
+        ) : (
+          <Paper sx={{ p: 2.5 }}>
+            <Typography variant="h6" gutterBottom>Not in an area yet</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+              Place {plant.name} in a grow area to see live temperature, humidity and VPD against this phase's targets.
+            </Typography>
+            <Autocomplete size="small" options={(areas.data ?? []).filter((a) => a.isActive)} getOptionLabel={(a) => a.name} sx={{ maxWidth: 320 }}
+              onChange={(_, a) => a && assign.mutate({ areaId: a.id, plantId: plant.id })}
+              renderInput={(params) => <TextField {...params} label="Choose an area" />} />
           </Paper>
-        </Box>
+        )}
+        <PlantTimelineCard plant={plant} />
       </Box>
 
-      <Fab
-        color="primary"
-        onClick={() => openEventDialog("watering")}
-        sx={{ position: "fixed", bottom: 24, right: 24, zIndex: 1200 }}
-      >
-        <Add />
-      </Fab>
+      {area && (
+        <AreaHistoryPanel areaId={area.id} createdAt={area.createdAt} targets={targets} markers={markers} showActivity={false} logLabel="Log entry"
+          onLogEvent={() => openEventDialog("watering")}
+          onMarkerClick={(eventId) => { const ev = plant.events?.find((x) => x.id === eventId); if (ev) handleEditEvent(ev); }} />
+      )}
+
+      <Paper>
+        <Tabs value={tabValue} onChange={(_, v) => setTabValue(v)}>
+          <Tab label={`Journal (${plant.events?.length || 0})`} />
+          <Tab label={`Gallery (${totalPhotos})`} disabled={totalPhotos === 0} />
+        </Tabs>
+
+        <TabPanel value={tabValue} index={0}>
+          {eventsByPhase.length === 0 ? (
+            <Box sx={{ textAlign: "center", py: 3 }}>
+              <LocalFlorist sx={{ fontSize: 40, color: "text.disabled" }} />
+              <Typography color="text.secondary">Nothing logged yet. Watering, training and observations will show up here.</Typography>
+            </Box>
+          ) : (
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
+              {eventsByPhase.map((group) => (
+                <Box key={group.phase.id}>
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1.5 }}>
+                    <Typography fontWeight={700}>{group.phase.name}</Typography>
+                    {group.phase.startDate && <Typography variant="caption" color="text.secondary">since {new Date(group.phase.startDate).toLocaleDateString()}</Typography>}
+                    <Chip label={group.events.length} size="small" variant="outlined" sx={{ height: 20, fontSize: "0.7rem" }} />
+                  </Box>
+                  {group.events.length === 0 ? (
+                    <Typography variant="body2" color="text.secondary" sx={{ pl: 0.5 }}>No entries in this phase</Typography>
+                  ) : (
+                    <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+                      {group.events.map((event) => <EventCard key={event.id} event={event} onEdit={handleEditEvent} />)}
+                    </Box>
+                  )}
+                </Box>
+              ))}
+            </Box>
+          )}
+        </TabPanel>
+
+        <TabPanel value={tabValue} index={1}>
+          <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 2 }}>
+            <Button variant="outlined" size="small" startIcon={<Download />} onClick={handleDownloadPhotos} disabled={allPhotos.length === 0 || downloading}>
+              {downloading ? "Zipping…" : "Download all photos"}
+            </Button>
+          </Box>
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
+            {galleryByPhase.map((group) => (
+              <Box key={group.name}>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1 }}>
+                  <Typography fontWeight={700}>{group.name}</Typography>
+                  {group.startDate && <Typography variant="caption" color="text.secondary">since {new Date(group.startDate).toLocaleDateString()}</Typography>}
+                </Box>
+                <PhotoGallery photos={group.photos} variant="grid" thumbSize={140} />
+              </Box>
+            ))}
+          </Box>
+        </TabPanel>
+      </Paper>
 
       <EventDialog
         open={eventDialog.open}
@@ -292,7 +305,7 @@ const PlantDetail: React.FC = () => {
         onClose={() => setEditPlantDialog(false)}
         onSave={handleSavePlant}
       />
-    </Box>
+    </Stack>
   );
 };
 

@@ -15,15 +15,16 @@ import {
   Typography,
 } from "@mui/material";
 import { AreaType, CreateAreaRequest, GrowArea } from "../types/models";
+import { AreaTypeIcon } from "./area/areaIcons";
 
 export const LIGHT_SCHEDULE_PRESETS = ["18/6", "20/4", "12/12", "24/0"] as const;
 
-export const AREA_TYPES: { value: AreaType; label: string; icon: string }[] = [
-  { value: "tent", label: "Tent", icon: "⛺" },
-  { value: "room", label: "Room", icon: "🏠" },
-  { value: "outdoor", label: "Outdoor", icon: "🌞" },
-  { value: "closet", label: "Closet", icon: "🚪" },
-  { value: "custom", label: "Custom", icon: "📦" },
+export const AREA_TYPES: { value: AreaType; label: string }[] = [
+  { value: "tent", label: "Tent" },
+  { value: "room", label: "Room" },
+  { value: "outdoor", label: "Outdoor" },
+  { value: "closet", label: "Closet" },
+  { value: "custom", label: "Custom" },
 ];
 
 interface CreateAreaDialogProps {
@@ -100,7 +101,7 @@ const CreateAreaDialog: React.FC<CreateAreaDialogProps> = ({ open, area, onClose
                   {AREA_TYPES.map((t) => (
                     <MenuItem key={t.value} value={t.value}>
                       <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                        <span>{t.icon}</span>
+                        <AreaTypeIcon type={t.value} fontSize="small" />
                         <span>{t.label}</span>
                       </Box>
                     </MenuItem>

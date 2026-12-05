@@ -105,3 +105,30 @@ export const useDeleteEvent = () => {
     },
   });
 };
+
+const invalidatePlantsAndAreas = (queryClient: ReturnType<typeof useQueryClient>) => {
+  queryClient.invalidateQueries({ queryKey: plantKeys.all });
+  queryClient.invalidateQueries({ queryKey: ["areas"] });
+};
+
+export const useTransitionPlantPhase = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ plantId, phaseId }: { plantId: number; phaseId: number }) => apiService.transitionPlantPhase(plantId, phaseId),
+    onSuccess: () => invalidatePlantsAndAreas(queryClient),
+  });
+};
+
+export const useSplitPlantPhase = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ plantId, phaseId }: { plantId: number; phaseId: number }) => apiService.splitPlantPhase(plantId, phaseId),
+    onSuccess: () => invalidatePlantsAndAreas(queryClient),
+  });
+};
+
+export const usePhaseSplits = () => useQuery({
+  queryKey: ["presets", "splits"],
+  queryFn: () => apiService.getPhaseSplits(),
+  staleTime: Infinity,
+});

@@ -1,98 +1,57 @@
 import React, { useMemo } from "react";
-import { Typography, Paper, Box, Chip, IconButton } from "@mui/material";
-import { Edit } from "@mui/icons-material";
+import { Box, Button, Chip, IconButton, Stack, Tooltip, Typography } from "@mui/material";
+import { Add, Edit, LocalFlorist } from "@mui/icons-material";
 import { useNavigate } from "react-router-dom";
 import { Plant } from "@/types/models";
 import { createPlantTimeline } from "@/utils/PlantTimeline";
-import { formatDaysAsWeeks } from "@/utils/formatDuration";
 import { evaluatePlantHappiness, happinessColor } from "@/utils/plantEnvironment";
+import { getLatestPhoto } from "@/utils/plantMedia";
+import { AreaTypeIcon } from "./area/areaIcons";
 
 interface PlantHeaderProps {
   plant: Plant;
   onEditClick: () => void;
+  onLogClick: () => void;
 }
 
-const PlantHeader: React.FC<PlantHeaderProps> = ({ plant, onEditClick }) => {
+const PlantHeader: React.FC<PlantHeaderProps> = ({ plant, onEditClick, onLogClick }) => {
   const navigate = useNavigate();
-  const timeline = useMemo(
-    () => createPlantTimeline(plant.phases || [], plant.events || []),
-    [plant.phases, plant.events, plant.id, plant.updatedAt]
-  );
-
-  const currentPhaseInfo = timeline.flatTimeline.find((p) => p.isCurrent);
-  const currentPhase = currentPhaseInfo?.phase;
-  const happiness = useMemo(
-    () => evaluatePlantHappiness(plant, plant.area ?? null),
-    [plant]
-  );
-
-  const getTotalDays = () => {
-    const firstPhase = plant.phases?.find((p) => p.startDate);
-    if (!firstPhase?.startDate) return 0;
-    return Math.ceil(Math.abs(new Date().getTime() - new Date(firstPhase.startDate).getTime()) / 86400000);
-  };
+  const timeline = useMemo(() => createPlantTimeline(plant.phases || [], plant.events || []), [plant.phases, plant.events]);
+  const rows = timeline.flatTimeline;
+  const started = rows.find((r) => r.actualDate)?.actualDate;
+  const day = started ? Math.max(1, Math.ceil((Date.now() - started.getTime()) / 86400000)) : 0;
+  const happiness = useMemo(() => evaluatePlantHappiness(plant, plant.area ?? null), [plant]);
+  const photo = getLatestPhoto(plant);
 
   return (
-    <Paper sx={{ p: 3, mb: 3 }}>
-      <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-        <Box
-          sx={{
-            width: 56,
-            height: 56,
-            borderRadius: 1.75,
-            bgcolor: "rgba(76,175,80,0.12)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            fontSize: "1.75rem",
-            flexShrink: 0,
-          }}
-        >
-          🌱
+    <Stack spacing={1}>
+      <Stack direction="row" alignItems="center" spacing={1.5}>
+        <Box sx={{ width: 56, height: 56, borderRadius: 2, display: "grid", placeItems: "center", color: "primary.main", bgcolor: "action.selected", flexShrink: 0, overflow: "hidden" }}>
+          {photo ? <Box component="img" src={photo} alt={plant.name} sx={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <LocalFlorist />}
         </Box>
         <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-            <Typography variant="h4" noWrap>
-              {plant.name}
-            </Typography>
-            <IconButton onClick={onEditClick} size="small">
-              <Edit fontSize="small" />
-            </IconButton>
-          </Box>
-          <Box sx={{ display: "flex", gap: 1, mt: 0.5, flexWrap: "wrap" }}>
-            {plant.strain && <Chip label={plant.strain.name} size="small" color="primary" />}
-            <Chip
-              label={currentPhase?.name || "Unknown"}
-              size="small"
-              color="secondary"
-            />
+          <Stack direction="row" alignItems="center" spacing={0.5}>
+            <Typography variant="h5" noWrap>{plant.name}</Typography>
+            <Tooltip title="Edit plant"><IconButton onClick={onEditClick} size="small" aria-label="Edit plant"><Edit fontSize="small" /></IconButton></Tooltip>
+          </Stack>
+          <Stack direction="row" spacing={0.75} sx={{ mt: 0.5 }} flexWrap="wrap" useFlexGap>
+            {plant.strain && <Chip size="small" label={plant.strain.name} />}
+            <Chip size="small" variant="outlined" label={plant.sourceType === "clone" ? "Clone" : "Seed"} />
             {plant.area && (
-              <>
-                <Chip
-                  label={`⛺ ${plant.area.name}${plant.area.lightSchedule ? ` · ${plant.area.lightSchedule}` : ""}`}
-                  size="small"
-                  variant="outlined"
-                  color="warning"
-                  clickable
-                  onClick={() => navigate(`/area/${plant.area!.id}`)}
-                />
-                {happiness.overall !== "unknown" && (
-                  <Chip
-                    label={happiness.summary}
-                    size="small"
-                    color={happinessColor(happiness.overall)}
-                    variant="outlined"
-                  />
-                )}
-              </>
+              <Chip size="small" variant="outlined" clickable icon={<AreaTypeIcon type={plant.area.type} />} label={plant.area.name} onClick={() => navigate(`/area/${plant.area!.id}`)} />
             )}
-          </Box>
+            {happiness.overall !== "unknown" && <Chip size="small" variant="outlined" color={happinessColor(happiness.overall)} label={happiness.summary} />}
+          </Stack>
         </Box>
-      </Box>
-      <Typography variant="body2" color="textSecondary" sx={{ mt: 1.5 }}>
-        {formatDaysAsWeeks(currentPhaseInfo?.daysElapsed || 0)} in {currentPhase?.name || "Unknown"} • Total: {formatDaysAsWeeks(getTotalDays())}
-      </Typography>
-    </Paper>
+        <Button variant="contained" startIcon={<Add />} onClick={onLogClick} sx={{ whiteSpace: "nowrap" }}>Log entry</Button>
+      </Stack>
+      {plant.notes && <Typography variant="body2" color="text.secondary">{plant.notes}</Typography>}
+      {day > 0 && (
+        <Typography variant="caption" color="text.secondary">
+          Day {day} of the grow · {rows.filter((r) => r.isCompleted).length} of {rows.length} phases done
+        </Typography>
+      )}
+    </Stack>
   );
 };
 

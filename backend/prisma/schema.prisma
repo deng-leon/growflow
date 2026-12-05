@@ -147,6 +147,11 @@ model AreaActuatorBinding {
   speedEntityId String?
   maxSpeedPercent Int              @default(100)
   floorHumidity Float?
+  lightOnTime   String?
+  lightOffTime  String?
+  ventilationOnMinutes  Int?
+  ventilationOffMinutes Int?
+  fanSchedule   String?
   algorithm     ActuatorAlgorithm @default(hysteresis)
   failSafe      ActuatorFailSafe  @default(off)
   minOnSeconds  Int               @default(60)

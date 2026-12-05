@@ -1,3 +1,4 @@
+import { AreaTypeIcon } from "../components/area/areaIcons";
 import React, { useState, useMemo } from "react";
 import {
   Grid,
@@ -73,7 +74,7 @@ const UnassignedPlantCard: React.FC<UnassignedPlantCardProps> = ({ plant, onClic
             width: 40,
             height: 40,
             borderRadius: 1.25,
-            bgcolor: "rgba(255,255,255,0.04)",
+            bgcolor: "action.hover",
             overflow: "hidden",
             display: "flex",
             alignItems: "center",
@@ -256,9 +257,7 @@ const Dashboard: React.FC = () => {
 
         {!hasAreas ? (
           <Paper sx={{ p: 5, textAlign: "center" }}>
-            <Typography variant="h1" sx={{ mb: 1.5 }}>
-              ⛺
-            </Typography>
+<AreaTypeIcon type="tent" sx={{ fontSize: 64, color: "primary.main", mb: 1.5 }} />
             <Typography variant="h6" gutterBottom>
               No grow areas yet
             </Typography>

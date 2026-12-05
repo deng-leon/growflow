@@ -3,13 +3,6 @@ import {
   Box,
   Typography,
   Paper,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Chip,
   Button,
   FormControl,
   InputLabel,
@@ -21,17 +14,12 @@ import {
   DialogActions,
   CircularProgress,
   Alert,
-  IconButton,
 } from "@mui/material";
-import { Add as AddIcon, Delete as DeleteIcon } from "@mui/icons-material";
-import { useNavigate } from "react-router-dom";
-import { format, differenceInDays } from "date-fns";
+import { Add as AddIcon, LocalFlorist } from "@mui/icons-material";
 import { usePlants, useCreatePlant, useDeletePlant } from "../hooks/usePlants";
 import { Plant, CreatePlantRequest } from "../types/models";
 import CreatePlantDialog from "../components/CreatePlantDialog";
-import { evaluatePlantHappiness, happinessColor } from "../utils/plantEnvironment";
-
-const getStrainName = (plant: Plant): string => plant.strain?.name || "Unknown";
+import PlantCard from "../components/plant/PlantCard";
 
 const getCurrentPhase = (plant: Plant) => {
   let lastStartedIndex = -1;
@@ -42,7 +30,6 @@ const getCurrentPhase = (plant: Plant) => {
 };
 
 const PlantsOverview: React.FC = () => {
-  const navigate = useNavigate();
   const [phaseFilter, setPhaseFilter] = useState("");
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Plant | null>(null);
@@ -70,21 +57,6 @@ const PlantsOverview: React.FC = () => {
     setDeleteTarget(null);
   };
 
-  const getDaysInPhase = (plant: Plant) => {
-    const phase = getCurrentPhase(plant);
-    return phase?.startDate ? differenceInDays(new Date(), new Date(phase.startDate)) : 0;
-  };
-
-  const getTotalDays = (plant: Plant) => {
-    const first = plant.phases.find(p => p.startDate);
-    return first?.startDate ? differenceInDays(new Date(), new Date(first.startDate)) : 0;
-  };
-
-  const getStartDate = (plant: Plant) => {
-    const first = plant.phases.find(p => p.startDate);
-    return first?.startDate ? format(new Date(first.startDate), "MMM dd, yyyy") : "N/A";
-  };
-
   if (isLoading) {
     return (
       <Box display="flex" justifyContent="center" alignItems="center" minHeight="200px">
@@ -104,7 +76,7 @@ const PlantsOverview: React.FC = () => {
   return (
     <Box>
       <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3 }}>
-        <Typography variant="h4">Plants Overview</Typography>
+        <Typography variant="h5">Plants</Typography>
         <Box sx={{ display: "flex", gap: 2, alignItems: "center" }}>
           <FormControl size="small" sx={{ minWidth: 140 }}>
             <InputLabel>Phase</InputLabel>
@@ -114,77 +86,23 @@ const PlantsOverview: React.FC = () => {
             </Select>
           </FormControl>
           <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreateDialogOpen(true)}>
-            Add Plant
+            Add plant
           </Button>
         </Box>
       </Box>
 
-      <Paper>
-        <TableContainer>
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableCell>Plant</TableCell>
-                <TableCell>Strain</TableCell>
-                <TableCell>Phase</TableCell>
-                <TableCell>Days in Phase</TableCell>
-                <TableCell>Total Days</TableCell>
-                <TableCell>Start Date</TableCell>
-                <TableCell>Status</TableCell>
-                <TableCell width={60} />
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {filteredPlants.map(plant => {
-                const phase = getCurrentPhase(plant);
-                const happiness = evaluatePlantHappiness(plant, plant.area ?? null);
-                return (
-                  <TableRow
-                    key={plant.id}
-                    hover
-                    sx={{ cursor: "pointer" }}
-                    onClick={() => navigate(`/plant/${plant.id}`)}
-                  >
-                    <TableCell><Typography variant="subtitle2">{plant.name}</Typography></TableCell>
-                    <TableCell>{getStrainName(plant)}</TableCell>
-                    <TableCell>
-                      <Chip
-                        label={phase?.name || "Unknown"}
-                        size="small"
-                        color={happinessColor(happiness.overall)}
-                        title={happiness.summary}
-                      />
-                    </TableCell>
-                    <TableCell>{getDaysInPhase(plant)}</TableCell>
-                    <TableCell>{getTotalDays(plant)}</TableCell>
-                    <TableCell>{getStartDate(plant)}</TableCell>
-                    <TableCell>
-                      <Chip label={plant.isActive ? "Active" : "Inactive"} size="small" color={plant.isActive ? "success" : "default"} />
-                    </TableCell>
-                    <TableCell>
-                      <IconButton
-                        size="small"
-                        onClick={e => { e.stopPropagation(); setDeleteTarget(plant); }}
-                      >
-                        <DeleteIcon fontSize="small" />
-                      </IconButton>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-              {filteredPlants.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={8} align="center" sx={{ py: 6 }}>
-                    <Typography color="textSecondary">
-                      {plants.length === 0 ? "No plants yet" : "No plants match the filter"}
-                    </Typography>
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </TableContainer>
-      </Paper>
+      {filteredPlants.length === 0 ? (
+        <Paper sx={{ p: 6, textAlign: "center" }}>
+          <LocalFlorist sx={{ fontSize: 56, color: "primary.main", mb: 1 }} />
+          <Typography variant="h6" gutterBottom>{plants.length === 0 ? "No plants yet" : "No plants in this phase"}</Typography>
+          <Typography color="text.secondary" sx={{ mb: 2 }}>{plants.length === 0 ? "Add your first plant to start tracking its growth." : "Pick another phase or clear the filter."}</Typography>
+          {plants.length === 0 && <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreateDialogOpen(true)}>Add plant</Button>}
+        </Paper>
+      ) : (
+        <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: "repeat(auto-fill, minmax(290px, 1fr))" }}>
+          {filteredPlants.map((plant) => <PlantCard key={plant.id} plant={plant} onDelete={setDeleteTarget} />)}
+        </Box>
+      )}
 
       <CreatePlantDialog open={createDialogOpen} onClose={() => setCreateDialogOpen(false)} onSuccess={handleCreate} />
 

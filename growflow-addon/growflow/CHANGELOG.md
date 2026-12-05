@@ -2,6 +2,21 @@
 
 All notable changes to the GrowFlow Home Assistant Add-on will be documented in this file.
 
+## [v1.5.0] - 2026-12-05
+
+### Changed
+
+- Redesigned Area page: glance cards (phase, temperature, humidity, VPD, light), read-only VPD chart with the target corridor and research limits, Plants & phases, History (trends and activity) and appliance cards with popovers
+- Area targets now follow the phases of the plants in the area; plants in different phases share one climate through the overlap of their bands. Per-area target overrides and the control-phase option are removed from the UI
+- Light times, ventilation cycle and fan schedule live on their appliance and no longer depend on the phase name (existing schedules are migrated automatically)
+- Plant page rebuilt with the same cards, chart and history, plus a new growth timeline; Plants and Areas lists are now cards with live climate
+- Light/dark theme that follows the system, with a toggle in the navbar
+- Real icons instead of emoji
+
+### Added
+
+- Split a phase into finer stages (Vegetation into Early/Late Veg, Flowering into Early/Mid/Late Flower) and move plants between phases without losing journal links
+
 ## [v1.4.0] - 2026-12-05
 
 ### Added

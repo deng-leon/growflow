@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { prisma } from '../database';
-import { PHASE_PRESETS, pickEnvTargets, mergeEnvTargets, PhaseEnvTargets } from '../types/phase';
+import { PHASE_PRESETS, STAGE_SPLITS, pickEnvTargets, mergeEnvTargets, PhaseEnvTargets } from '../types/phase';
 
 const router = Router();
 
@@ -60,6 +60,8 @@ router.delete('/:id', async (req: Request, res: Response) => {
     res.status(500).json({ error: 'Failed to delete preset' });
   }
 });
+
+router.get('/splits', (_req: Request, res: Response) => res.json(STAGE_SPLITS));
 
 router.post('/seed', async (req: Request, res: Response) => {
   try {

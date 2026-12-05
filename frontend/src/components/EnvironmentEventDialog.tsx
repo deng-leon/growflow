@@ -21,12 +21,13 @@ import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
 import { AreaEvent, AreaEventType, CreateAreaEventRequest } from "../types/models";
 import { calculateVPD } from "../utils/vpd";
 import { LIGHT_SCHEDULE_PRESETS } from "./CreateAreaDialog";
+import { AREA_EVENT_ICONS } from "./area/areaIcons";
 
-export const AREA_EVENT_META: Record<AreaEventType, { icon: string; color: string; label: string }> = {
-  light_schedule: { icon: "💡", color: "#FFC107", label: "Light Schedule" },
-  environment: { icon: "🌡️", color: "#4CAF50", label: "Environment" },
-  equipment: { icon: "🔧", color: "#607D8B", label: "Equipment" },
-  note: { icon: "📝", color: "#9E9E9E", label: "Note" },
+export const AREA_EVENT_META: Record<AreaEventType, { icon: React.ElementType; color: string; label: string }> = {
+  light_schedule: { icon: AREA_EVENT_ICONS.light_schedule, color: "#FFC107", label: "Light Schedule" },
+  environment: { icon: AREA_EVENT_ICONS.environment, color: "#4CAF50", label: "Environment" },
+  equipment: { icon: AREA_EVENT_ICONS.equipment, color: "#607D8B", label: "Equipment" },
+  note: { icon: AREA_EVENT_ICONS.note, color: "#9E9E9E", label: "Note" },
 };
 
 const EVENT_TYPES: AreaEventType[] = ["light_schedule", "environment", "equipment", "note"];
@@ -303,7 +304,7 @@ const EnvironmentEventDialog: React.FC<EnvironmentEventDialogProps> = ({
       <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
         <DialogTitle sx={{ pb: 1 }}>
           <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-            <span style={{ fontSize: "1.3em" }}>{meta.icon}</span>
+            <meta.icon sx={{ color: meta.color }} />
             <Typography variant="h6">
               {event ? "Edit " : ""}
               {meta.label}
@@ -341,7 +342,7 @@ const EnvironmentEventDialog: React.FC<EnvironmentEventDialogProps> = ({
                     }}
                     title={m.label}
                   >
-                    {m.icon}
+                    <m.icon fontSize="small" sx={{ color: m.color }} />
                   </IconButton>
                 );
               })}

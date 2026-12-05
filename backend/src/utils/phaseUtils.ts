@@ -31,6 +31,27 @@ export const resolveAreaPhaseSettings = (
   lightOnHours: phaseTargets.lightOnHours ?? null,
 });
 
+const dimensions = [['vpdMin', 'vpdMax'], ['tempMin', 'tempMax'], ['humidityMin', 'humidityMax']] as const;
+
+// Several plants in different phases share one climate: intersect their bands. If a dimension's
+// bands don't overlap, the most disease-sensitive plant (lowest humidity ceiling) decides it.
+export const combinePhaseTargets = (targets: PhaseEnvTargets[]): PhaseEnvTargets | null => {
+  if (!targets.length) return null;
+  if (targets.length === 1) return targets[0];
+  const strictest = targets.reduce((a, b) => (b.humidityMax ?? Infinity) < (a.humidityMax ?? Infinity) ? b : a);
+  const result: PhaseEnvTargets = { ...strictest };
+  for (const [minKey, maxKey] of dimensions) {
+    const mins = targets.map((t) => t[minKey]).filter((v): v is number => v != null);
+    const maxs = targets.map((t) => t[maxKey]).filter((v): v is number => v != null);
+    const min = mins.length ? Math.max(...mins) : null;
+    const max = maxs.length ? Math.min(...maxs) : null;
+    if (min !== null && max !== null && min > max) continue;
+    result[minKey] = min;
+    result[maxKey] = max;
+  }
+  return result;
+};
+
 export const resolveAreaPhaseSchedule = (
   areaSettings?: Partial<AreaPhaseSettings> | null,
 ): Pick<AreaPhaseSettings, 'lightOnTime' | 'lightOffTime' | 'ventilationOnMinutes' | 'ventilationOffMinutes' | 'fanSchedule'> => ({

@@ -729,4 +729,48 @@ describe('Controller', () => {
     await controller.tick();
     expect(callService).toHaveBeenCalledWith('homeassistant', 'turn_off', { entity_id: 'switch.dehum' });
   });
+
+  test('appliance light times win over legacy per-phase settings', async () => {
+    const callService = jest.fn().mockResolvedValue(undefined);
+    const controller = new Controller({
+      haClient: { listEntities: async () => [
+        { entity_id: 'switch.light', state: 'off', attributes: {}, last_changed: '2026-01-01T00:00:00Z' },
+      ], callService } as any,
+      database: {
+        growArea: { findMany: jest.fn().mockResolvedValue([makeArea({
+          actuatorBindings: [{ ...binding('light', 'switch.light'), lightOnTime: '06:00', lightOffTime: '18:00' }],
+          phaseSettings: [{ phaseName: 'Flowering', lightOnTime: '21:00', lightOffTime: '09:00' }],
+        })]) },
+        actionLog: { create: jest.fn() },
+      } as any,
+      clock: () => new Date('2026-01-01T12:00:00Z'),
+    });
+    await controller.tick();
+    expect(callService).toHaveBeenCalledWith('homeassistant', 'turn_on', { entity_id: 'switch.light' });
+  });
+
+  test('plants in different phases steer the area by the intersection of their bands', async () => {
+    const callService = jest.fn().mockResolvedValue(undefined);
+    const at = '2026-01-01T10:00:00Z';
+    const controller = new Controller({
+      haClient: { listEntities: async () => [
+        { entity_id: 'sensor.temp', state: '24', attributes: {}, last_updated: at },
+        { entity_id: 'sensor.rh', state: '58', attributes: {}, last_updated: at },
+        { entity_id: 'switch.dehum', state: 'off', attributes: {}, last_changed: '2026-01-01T09:00:00Z' },
+      ], callService } as any,
+      database: {
+        growArea: { findMany: jest.fn().mockResolvedValue([makeArea({
+          plants: [
+            { phases: [{ name: 'Early Flower', sortOrder: 0, isActive: true, humidityMin: 50, humidityMax: 60, tempMin: 22, tempMax: 26 }] },
+            { phases: [{ name: 'Late Flower', sortOrder: 0, isActive: true, humidityMin: 40, humidityMax: 50, tempMin: 20, tempMax: 25 }] },
+          ],
+          actuatorBindings: [binding('dehumidifier', 'switch.dehum')],
+        })]) },
+        actionLog: { create: jest.fn() },
+      } as any,
+      clock: () => new Date(at),
+    });
+    await controller.tick();
+    expect(callService).toHaveBeenCalledWith('homeassistant', 'turn_on', { entity_id: 'switch.dehum' });
+  });
 });

@@ -31,11 +31,12 @@ Ingress is enabled by default. `PORT` defaults to `8080` and is an internal
 container port; standalone deployments must publish it explicitly.
 
 In each Area, bind temperature, humidity, and optional VPD sensors, then bind
-the light, humidifier, dehumidifier, ventilation, and fan switches. Configure
-per-phase grow settings and the VPD corridor. The VPD chart plots the live
-reading and supports a leaf-temperature offset (default `-2 °C`). History
-charts cover temperature, humidity, and VPD with selectable timescales and
-action/event markers.
+the light, humidifier, dehumidifier, ventilation, and fan switches. Appliance
+cards open popovers with their schedules and settings. Targets follow the phases
+of the plants in the area; move plants between phases to retune the area. The VPD
+chart shows the target corridor and live reading (leaf-temperature offset
+default `-2 °C`), and History charts temperature, humidity and VPD with
+selectable timescales.
 
 The controller is disabled by default. Enable it with the **Controller enabled**
 add-on option (`controller_enabled`) once entities, manual mode, and fail-safe

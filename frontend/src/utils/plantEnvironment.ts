@@ -3,8 +3,8 @@
 // evaluatePlantHappiness — no component reimplements the comparison or
 // reasons about phase identity by name.
 
-import { Plant, GrowArea, AreaEvent, PhaseEnvTargets } from "../types/models";
-import { createPlantTimeline } from "./PlantTimeline";
+import { Plant, PlantPhase, GrowArea, AreaEvent, PhaseEnvTargets } from "../types/models";
+import { createPlantTimeline, PlantTimeline } from "./PlantTimeline";
 import { calculateVPD } from "./vpd";
 
 export type DimensionStatus = "ok" | "low" | "high" | "unknown";
@@ -46,7 +46,7 @@ const UNKNOWN = (unit: string): DimensionResult => ({
 // "warn" zone — within `tolerance` of the band edge counts as warn rather
 // than error. Tolerance is expressed as a fraction of the band width
 // (so a 0.8–1.2 VPD band has tolerance = 0.4 * 0.15 = 0.06 kPa for 15%).
-const scoreDimension = (
+export const scoreDimension = (
   value: number | null,
   min: number | null,
   max: number | null,
@@ -181,4 +181,58 @@ export const happinessColor = (overall: OverallStatus): "success" | "warning" | 
     case "unhappy": return "error";
     default: return "default";
   }
+};
+
+export interface AreaPhaseGroup {
+  key: string;
+  name: string;
+  order: number;
+  targets: PhaseEnvTargets;
+  plants: { plant: Plant; phase: PlantPhase; timeline: PlantTimeline }[];
+}
+
+export interface AreaTargets {
+  targets: PhaseEnvTargets | null;
+  groups: AreaPhaseGroup[];
+}
+
+const phaseTargets = (phase: PlantPhase): PhaseEnvTargets => ({
+  vpdMin: phase.vpdMin, vpdMax: phase.vpdMax, tempMin: phase.tempMin, tempMax: phase.tempMax,
+  humidityMin: phase.humidityMin, humidityMax: phase.humidityMax, lightOnHours: phase.lightOnHours,
+});
+
+const BANDS = [["vpdMin", "vpdMax"], ["tempMin", "tempMax"], ["humidityMin", "humidityMax"]] as const;
+
+// Mirrors backend combinePhaseTargets: plants in different phases share one climate, so their bands
+// intersect; a dimension without overlap follows the plant with the lowest humidity ceiling.
+export const combineTargets = (all: PhaseEnvTargets[]): PhaseEnvTargets | null => {
+  if (!all.length) return null;
+  const strictest = all.reduce((a, b) => (b.humidityMax ?? Infinity) < (a.humidityMax ?? Infinity) ? b : a);
+  const result = { ...strictest };
+  for (const [minKey, maxKey] of BANDS) {
+    const mins = all.map((t) => t[minKey]).filter((v): v is number => v != null);
+    const maxs = all.map((t) => t[maxKey]).filter((v): v is number => v != null);
+    const min = mins.length ? Math.max(...mins) : null;
+    const max = maxs.length ? Math.min(...maxs) : null;
+    if (min !== null && max !== null && min > max) continue;
+    result[minKey] = min;
+    result[maxKey] = max;
+  }
+  return result;
+};
+
+export const resolveAreaTargets = (plants: Plant[]): AreaTargets => {
+  const entries = plants.flatMap((plant) => {
+    const timeline = createPlantTimeline(plant.phases ?? [], plant.events ?? []);
+    return timeline.currentPhase ? [{ plant, phase: timeline.currentPhase, timeline }] : [];
+  });
+  const byName = new Map<string, AreaPhaseGroup>();
+  for (const entry of entries) {
+    const group = byName.get(entry.phase.name)
+      ?? { key: entry.phase.name, name: entry.phase.name, order: entry.phase.sortOrder, targets: phaseTargets(entry.phase), plants: [] };
+    group.plants.push(entry);
+    byName.set(entry.phase.name, group);
+  }
+  const groups = [...byName.values()].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
+  return { targets: combineTargets(entries.map((entry) => phaseTargets(entry.phase))), groups };
 };

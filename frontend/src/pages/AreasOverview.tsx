@@ -1,3 +1,4 @@
+import { AreaTypeIcon } from "../components/area/areaIcons";
 import React, { useState } from "react";
 import {
   Box,
@@ -59,9 +60,7 @@ const AreasOverview: React.FC = () => {
 
       {activeAreas.length === 0 ? (
         <Paper sx={{ p: 6, textAlign: "center" }}>
-          <Typography variant="h1" sx={{ mb: 1.5 }}>
-            ⛺
-          </Typography>
+<AreaTypeIcon type="tent" sx={{ fontSize: 64, color: "primary.main", mb: 1.5 }} />
           <Typography variant="h6" gutterBottom>
             No grow areas yet
           </Typography>

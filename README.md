@@ -105,15 +105,23 @@ Open an Area and bind temperature, humidity, one optional `climate.*` room
 entity (its current temperature/humidity attributes are shown live), and
 optional VPD sensors, then
 bind switches for lights, humidifier, dehumidifier, ventilation, and
-circulation fan. Configure per-phase Area grow settings for temperature,
-humidity, VPD corridor, light schedule, and ventilation/fan schedules. Area
-targets override matching plant phase targets.
+circulation fan. Each appliance card opens a popover with its device, automatic or
+manual control, and its own settings: light on-time plus hours of light,
+dehumidifier floor humidity, ventilation speed and cycle, fan schedule.
+
+Climate targets are not edited per area: they come from the phases of the plants
+in it. Move plants between phases (or split a phase such as Flowering into Early,
+Mid and Late Flower) and the targets, chart and controller follow. Plants in
+different phases share one climate through the overlap of their bands.
 
 The VPD chart uses temperature on the x-axis and relative humidity on the
-y-axis, plots the live reading, and supports an adjustable leaf-temperature
-offset (default `-2 °C`). **Environment History** charts temperature, humidity,
-and VPD for 1h, 6h, 24h, 7d, 30d, whole grow, or a custom range. Controller
-actions and manually logged Area events are shown as markers.
+y-axis, shows the target VPD corridor for the current phases, and plots the live
+reading (the leaf-temperature offset, default `-2 °C`, is set on the sensors
+card). Research limits for temperature, humidity and VPD (terpene loss, spider
+mites, bud rot, powdery mildew) are explained in the chart's info tooltip. The
+**History** panel charts temperature, humidity and VPD for 6h to the whole grow
+or a custom range, with an Activity list of appliance actions and notes. The
+theme follows the system and can be switched in the navbar.
 
 ### Controller configuration
 

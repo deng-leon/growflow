@@ -1,6 +1,6 @@
 import { CONFIG } from '../config/settings';
 import { prisma } from '../database';
-import { resolveAreaPhaseSchedule, resolveAreaPhaseSettings } from '../utils/phaseUtils';
+import { combinePhaseTargets, resolveAreaPhaseSchedule, resolveAreaPhaseSettings } from '../utils/phaseUtils';
 import { calculateEffectiveHumidityBand, calculateVpd } from '../utils/vpd';
 import { ventilationDemand } from '../utils/ventilation';
 import { haClient, HAClient, HAState } from './haClient';
@@ -279,12 +279,12 @@ export class Controller {
 
     for (const area of areas) {
       try {
-      const allPhases = area.plants.flatMap((plant) => plant.phases);
+      const plantPhases = area.plants
+        .map((plant) => [...plant.phases].sort((a, b) => b.sortOrder - a.sortOrder).find((p) => p.isActive !== false))
+        .filter((p): p is NonNullable<typeof p> => Boolean(p));
       const phase: any = (area.controlPhaseName
-        ? allPhases.find((p) => p.name === area.controlPhaseName && p.isActive !== false)
-          ?? allPhases.find((p) => p.name === area.controlPhaseName)
-          ?? { name: area.controlPhaseName, startDate: null }
-        : allPhases.find((p) => p.isActive !== false)) ?? null;
+        ? plantPhases.find((p) => p.name === area.controlPhaseName) ?? { name: area.controlPhaseName, startDate: null }
+        : plantPhases[0]) ?? null;
       for (const binding of area.actuatorBindings) {
         const key = `${area.id}:${binding.role}`;
         if (binding.manual && binding.manualUntil && binding.manualUntil <= now) {
@@ -312,9 +312,23 @@ export class Controller {
         }
       }
 
-      const phaseSettings = phase && area.phaseSettings.find((settings) => settings.phaseName === phase.name);
-      const targets = phase ? resolveAreaPhaseSettings(phase, phaseSettings) : null;
-      const schedule = resolveAreaPhaseSchedule(phaseSettings);
+      const settingsFor = (name: string) => area.phaseSettings.find((settings) => settings.phaseName === name);
+      const phaseSettings = phase && settingsFor(phase.name);
+      const driving = area.controlPhaseName || !plantPhases.length ? (phase ? [phase] : []) : plantPhases;
+      const targets = combinePhaseTargets(driving.map((p) => resolveAreaPhaseSettings(p, settingsFor(p.name))));
+      const lightBinding = area.actuatorBindings.find((b: any) => b.role === 'light');
+      const ventBinding = area.actuatorBindings.find((b: any) => b.role === 'ventilation');
+      const fanBinding = area.actuatorBindings.find((b: any) => b.role === 'fan');
+      const phaseSchedule = resolveAreaPhaseSchedule(phaseSettings);
+      const schedule = {
+        lightOnTime: lightBinding?.lightOnTime && lightBinding?.lightOffTime ? lightBinding.lightOnTime : phaseSchedule.lightOnTime,
+        lightOffTime: lightBinding?.lightOnTime && lightBinding?.lightOffTime ? lightBinding.lightOffTime : phaseSchedule.lightOffTime,
+        ventilationOnMinutes: ventBinding?.ventilationOnMinutes != null && ventBinding?.ventilationOffMinutes != null
+          ? ventBinding.ventilationOnMinutes : phaseSchedule.ventilationOnMinutes,
+        ventilationOffMinutes: ventBinding?.ventilationOnMinutes != null && ventBinding?.ventilationOffMinutes != null
+          ? ventBinding.ventilationOffMinutes : phaseSchedule.ventilationOffMinutes,
+        fanSchedule: fanBinding?.fanSchedule ?? phaseSchedule.fanSchedule,
+      };
       const humidityBinding = area.sensorBindings.find((binding) => binding.role === 'humidity');
       const temperatureBinding = area.sensorBindings.find((binding) => binding.role === 'temperature');
       const vpdBinding = area.sensorBindings.find((binding) => binding.role === 'vpd');

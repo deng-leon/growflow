@@ -32,11 +32,10 @@ port is `8080`. `PORT` changes that internal port, but does not publish a host
 port; standalone containers must publish it explicitly.
 
 Open an Area to bind HA temperature, humidity, and optional VPD sensors plus
-light, humidifier, dehumidifier, ventilation, and fan switches. Configure
-per-phase temperature, humidity, VPD corridor, light, and fan targets. The
-VPD chart plots the live reading and supports a leaf-temperature offset
-(default `-2 °C`). Environment History provides selectable sensor charts and
-action/event markers.
+light, humidifier, dehumidifier, ventilation, and fan switches. Appliance cards
+open popovers with their schedules. Targets follow the phases of the plants in the
+area. The VPD chart shows the target corridor and live reading (leaf-temperature
+offset default `-2 °C`); History provides selectable sensor charts and activity.
 
 The controller is disabled by default. Configure
 `CONTROLLER_ENABLED`, `CONTROLLER_INTERVAL_MS`,

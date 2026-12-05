@@ -115,6 +115,21 @@ export const apiService = {
     return apiService.updatePlantPhases(plantId, updatedPhases);
   },
 
+  transitionPlantPhase: async (plantId: number, phaseId: number): Promise<Plant> => {
+    const response = await api.post(`/plants/${plantId}/transition`, { phaseId });
+    return response.data;
+  },
+
+  splitPlantPhase: async (plantId: number, phaseId: number): Promise<Plant> => {
+    const response = await api.post(`/plants/${plantId}/phases/${phaseId}/split`);
+    return response.data;
+  },
+
+  getPhaseSplits: async (): Promise<Record<string, { name: string }[]>> => {
+    const response = await api.get('/presets/splits');
+    return response.data;
+  },
+
   // Events
   createEvent: async (plantId: number, eventData: CreateEventRequest): Promise<Plant> => {
     const response = await api.post(`/plants/${plantId}/events`, eventData);

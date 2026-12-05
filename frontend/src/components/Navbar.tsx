@@ -1,7 +1,14 @@
 import React from "react";
-import { AppBar, Toolbar, Typography, Box, IconButton, ButtonBase } from "@mui/material";
+import { AppBar, Toolbar, Typography, Box, IconButton, ButtonBase, Tooltip } from "@mui/material";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { LocalFlorist as EcoIcon, ArrowBack as BackIcon } from "@mui/icons-material";
+import { LocalFlorist as EcoIcon, ArrowBack as BackIcon, BrightnessAuto, LightMode, DarkMode } from "@mui/icons-material";
+import { ColorPreference, useColorMode } from "../theme/ColorMode";
+
+const MODE_UI: Record<ColorPreference, { icon: React.ReactElement; label: string; next: string }> = {
+  system: { icon: <BrightnessAuto />, label: "Theme: follows system", next: "light" },
+  light: { icon: <LightMode />, label: "Theme: light", next: "dark" },
+  dark: { icon: <DarkMode />, label: "Theme: dark", next: "system" },
+};
 
 interface NavItem {
   label: string;
@@ -19,6 +26,8 @@ const NAV_ITEMS: NavItem[] = [
 const Navbar: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const { preference, cycle } = useColorMode();
+  const mode = MODE_UI[preference];
   const showBack = location.pathname.startsWith("/plant/") || location.pathname.startsWith("/area/");
 
   return (
@@ -87,6 +96,9 @@ const Navbar: React.FC = () => {
             );
           })}
         </Box>
+        <Tooltip title={`${mode.label} (click for ${mode.next})`}>
+          <IconButton onClick={cycle} aria-label={mode.label} size="small">{mode.icon}</IconButton>
+        </Tooltip>
       </Toolbar>
     </AppBar>
   );

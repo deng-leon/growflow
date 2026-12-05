@@ -167,6 +167,11 @@ export interface AreaActuatorBinding {
   speedEntityId: string | null;
   maxSpeedPercent: number;
   floorHumidity: number | null;
+  lightOnTime: string | null;
+  lightOffTime: string | null;
+  ventilationOnMinutes: number | null;
+  ventilationOffMinutes: number | null;
+  fanSchedule: string | null;
   algorithm: ActuatorAlgorithm;
   failSafe: ActuatorFailSafe;
   minOnSeconds: number;
