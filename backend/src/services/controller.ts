@@ -500,6 +500,12 @@ export class Controller {
           } else {
             reason = `humidifier-stage2; ${reason}`;
           }
+          // Its waste heat only matters when the room air is dry enough for the fan to carry the load alone.
+          if (binding.role === 'dehumidifier' && desired && temperature !== null && targets?.tempMax != null
+            && temperature > targets.tempMax && inletHumidity !== null && inletHumidity <= humidityBand.max) {
+            desired = false;
+            reason = `dehumidifier off: ${temperature}°C above ${targets.tempMax}°C and room air (${inletHumidity}%) dry enough for fan only`;
+          }
           if (binding.role === 'dehumidifier' && desired
             && this.isActive(area, 'humidifier', states)) desired = false;
           if (binding.role === 'humidifier' && desired

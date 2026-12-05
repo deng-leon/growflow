@@ -763,6 +763,34 @@ describe('Controller', () => {
     expect(callService).toHaveBeenCalledWith('homeassistant', 'turn_on', { entity_id: 'switch.dehum' });
   });
 
+  test.each([[45, 'turn_off'], [70, 'turn_on']])('a hot tent with room humidity %i%% switches the dehumidifier via %s', async (roomRh, service) => {
+    const callService = jest.fn().mockResolvedValue(undefined);
+    const at = '2026-01-01T10:00:00Z';
+    const controller = new Controller({
+      haClient: { listEntities: async () => [
+        { entity_id: 'sensor.temp', state: '29', attributes: {}, last_updated: at },
+        { entity_id: 'sensor.rh', state: '65', attributes: {}, last_updated: at },
+        { entity_id: 'sensor.room_temp', state: '22', attributes: {}, last_updated: at },
+        { entity_id: 'sensor.room_rh', state: String(roomRh), attributes: {}, last_updated: at },
+        { entity_id: 'switch.dehum', state: service === 'turn_off' ? 'on' : 'off', attributes: {}, last_changed: '2026-01-01T09:00:00Z' },
+      ], callService } as any,
+      database: {
+        growArea: { findMany: jest.fn().mockResolvedValue([makeArea({
+          plants: [{ phases: [{ name: 'Mid Flower', sortOrder: 0, isActive: true, humidityMin: 45, humidityMax: 55, tempMin: 22, tempMax: 26 }] }],
+          sensorBindings: [
+            { role: 'temperature', entityId: 'sensor.temp' }, { role: 'humidity', entityId: 'sensor.rh' },
+            { role: 'roomTemperature', entityId: 'sensor.room_temp' }, { role: 'roomHumidity', entityId: 'sensor.room_rh' },
+          ],
+          actuatorBindings: [binding('dehumidifier', 'switch.dehum')],
+        })]) },
+        actionLog: { create: jest.fn() },
+      } as any,
+      clock: () => new Date(at),
+    });
+    await controller.tick();
+    expect(callService).toHaveBeenCalledWith('homeassistant', service, { entity_id: 'switch.dehum' });
+  });
+
   const alignedSetup = (power: string, aligned = true) => {
     const callService = jest.fn().mockResolvedValue(undefined);
     const at = '2026-01-01T10:00:00Z';

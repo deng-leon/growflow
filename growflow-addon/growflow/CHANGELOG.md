@@ -2,6 +2,12 @@
 
 All notable changes to the GrowFlow Home Assistant Add-on will be documented in this file.
 
+## [v1.8.2] - 2026-12-05
+
+### Added
+
+- The dehumidifier is switched off while the tent is above the temperature maximum and the room air (inlet) is already within the humidity target, so its waste heat no longer adds to an overheated tent
+
 ## [v1.8.1] - 2026-12-05
 
 ### Changed
