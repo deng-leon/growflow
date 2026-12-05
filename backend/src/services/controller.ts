@@ -436,10 +436,11 @@ export class Controller {
         ? states.find((s) => s.entity_id === dehumidifierNow.powerEntityId) : undefined;
       const powerW = this.numericAvailableState(powerState, now);
       let alignedReason: string | null = null;
-      if (ventBindingNow?.aligned && powerW !== null
+      const dehumidifierOn = states.find((s) => s.entity_id === dehumidifierNow?.entityId)?.state === 'on';
+      // Aligned only shapes the pull while the dehumidifier is on; otherwise the fan follows its normal demand control.
+      if (ventBindingNow?.aligned && powerW !== null && dehumidifierOn
         && !(ventBindingNow.manual && (!ventBindingNow.manualUntil || ventBindingNow.manualUntil > now))) {
-        const dehumidifierOn = states.find((s) => s.entity_id === dehumidifierNow!.entityId)?.state === 'on';
-        const drying = dehumidifierOn && powerW >= (dehumidifierNow!.activePowerW ?? 100);
+        const drying = powerW >= (dehumidifierNow!.activePowerW ?? 100);
         const level = drying ? ventBindingNow.alignHighPercent : ventBindingNow.alignLowPercent;
         ventilationSpeed = temperatureLead ? Math.max(level, ventilationSpeed ?? 0) : level;
         alignedReason = `aligned: dehumidifier ${drying ? 'drying' : 'resting'} (${Math.round(powerW)} W)`;

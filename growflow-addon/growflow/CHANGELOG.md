@@ -2,6 +2,12 @@
 
 All notable changes to the GrowFlow Home Assistant Add-on will be documented in this file.
 
+## [v1.8.6] - 2026-12-05
+
+### Fixed
+
+- Aligned ventilation only shapes the fan while the dehumidifier is on; with the dehumidifier off the fan follows its normal demand control instead of being held at the resting level
+
 ## [v1.8.5] - 2026-12-05
 
 ### Changed
