@@ -2,6 +2,14 @@
 
 All notable changes to the GrowFlow Home Assistant Add-on will be documented in this file.
 
+## [v1.7.0] - 2026-12-05
+
+### Added
+
+- Lights-off (night) targets per phase: temperature and humidity bands for when the light is off (defaults from grower guidance: nights 3–6 °C cooler, RH at or below 55 % in flower, 40–50 % in late flower). The daytime VPD corridor is not enforced at night because the stomata are mostly closed. Editable per plant phase; existing phases are filled automatically
+- Dew guard: humidity is capped so the leaf stays 3 °C above the dew point. It runs 60 minutes before lights-off (the temperature is about to fall), all night, and 30 minutes after lights-on (`CONTROLLER_DEW_MARGIN_C`, `CONTROLLER_DEW_LEAD_MINUTES`, `CONTROLLER_DEW_TAIL_MINUTES`)
+- Targets table on the area and plant pages showing Day and Night side by side with the active set highlighted, the dew-guard rule and the research behind it; cards and charts follow the active targets
+
 ## [v1.6.0] - 2026-12-05
 
 ### Added

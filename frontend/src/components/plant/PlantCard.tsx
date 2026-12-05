@@ -3,7 +3,8 @@ import { Box, Chip, CardActionArea, IconButton, LinearProgress, Paper, Stack, To
 import { DeleteOutline, LocalFlorist, Schedule } from "@mui/icons-material";
 import { useNavigate } from "react-router-dom";
 import { Plant } from "../../types/models";
-import { useAreaSensorReadings } from "../../hooks/useAreas";
+import { useAreaActuatorBindings, useAreaSensorReadings } from "../../hooks/useAreas";
+import { targetContext } from "../../utils/targetContext";
 import { createPlantTimeline } from "../../utils/PlantTimeline";
 import { resolveAreaTargets } from "../../utils/plantEnvironment";
 import { resolveReadings } from "../../utils/areaReadings";
@@ -14,6 +15,7 @@ import MiniMetrics from "../area/MiniMetrics";
 const PlantCard: React.FC<{ plant: Plant; onDelete: (plant: Plant) => void }> = ({ plant, onDelete }) => {
   const navigate = useNavigate();
   const readings = useAreaSensorReadings(plant.areaId ?? undefined);
+  const actuators = useAreaActuatorBindings(plant.areaId ?? undefined);
   const timeline = useMemo(() => createPlantTimeline(plant.phases || [], plant.events || []), [plant.phases, plant.events]);
   const { targets } = useMemo(() => resolveAreaTargets([plant]), [plant]);
   const rows = timeline.flatTimeline;
@@ -23,6 +25,7 @@ const PlantCard: React.FC<{ plant: Plant; onDelete: (plant: Plant) => void }> = 
   const photo = getLatestPhoto(plant);
   const ready = timeline.canAdvanceToNextPhase();
   const values = resolveReadings(readings.data, plant.area?.leafOffsetC ?? -2);
+  const ctx = targetContext(targets, actuators.data?.find((b) => b.role === "light"), values.temperature.value, plant.area?.leafOffsetC ?? -2);
 
   return (
     <Paper sx={{ height: "100%", display: "flex", flexDirection: "column", position: "relative", transition: "border-color 120ms ease", "&:hover": { borderColor: "primary.main" } }}>
@@ -54,7 +57,7 @@ const PlantCard: React.FC<{ plant: Plant; onDelete: (plant: Plant) => void }> = 
 
         <Box sx={{ mt: 2, flex: 1 }}>
           {plant.areaId && values.connected ? (
-            <MiniMetrics readings={values} targets={targets} />
+            <MiniMetrics readings={values} targets={ctx.active} />
           ) : (
             <Typography variant="body2" color="text.secondary">{plant.areaId ? "No live climate yet." : "Place this plant in an area to see its climate."}</Typography>
           )}

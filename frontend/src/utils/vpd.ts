@@ -42,3 +42,16 @@ export const VPD_ZONE_COLORS: Record<VpdZone, string> = {
   flowering: "#f2c14e",
   danger: "#d95d39",
 };
+
+/** Dew point in °C for air at the given temperature and relative humidity. */
+export const dewPoint = (temperatureC: number, relativeHumidity: number): number => {
+  const vapour = (Math.max(0.1, Math.min(100, relativeHumidity)) / 100) * saturationVapourPressure(temperatureC);
+  const ln = Math.log(vapour / 0.6108);
+  return (237.3 * ln) / (17.27 - ln);
+};
+
+/** Highest RH at the current air temperature that keeps the coldest expected leaf `marginC` above the dew point. */
+export const maxHumidityForDewMargin = (currentTempC: number, coldestTempC: number, leafOffsetC: number, marginC: number): number => {
+  const leafLow = Math.min(currentTempC, coldestTempC) + Math.min(0, leafOffsetC);
+  return Math.max(0, Math.min(100, (saturationVapourPressure(leafLow - marginC) / saturationVapourPressure(currentTempC)) * 100));
+};

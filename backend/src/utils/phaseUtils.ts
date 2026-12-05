@@ -29,9 +29,13 @@ export const resolveAreaPhaseSettings = (
   humidityMin: areaSettings?.humidityMin ?? phaseTargets.humidityMin ?? null,
   humidityMax: areaSettings?.humidityMax ?? phaseTargets.humidityMax ?? null,
   lightOnHours: phaseTargets.lightOnHours ?? null,
+  nightTempMin: phaseTargets.nightTempMin ?? null,
+  nightTempMax: phaseTargets.nightTempMax ?? null,
+  nightHumidityMin: phaseTargets.nightHumidityMin ?? null,
+  nightHumidityMax: phaseTargets.nightHumidityMax ?? null,
 });
 
-const dimensions = [['vpdMin', 'vpdMax'], ['tempMin', 'tempMax'], ['humidityMin', 'humidityMax']] as const;
+const dimensions = [['vpdMin', 'vpdMax'], ['tempMin', 'tempMax'], ['humidityMin', 'humidityMax'], ['nightTempMin', 'nightTempMax'], ['nightHumidityMin', 'nightHumidityMax']] as const;
 
 // Several plants in different phases share one climate: intersect their bands. If a dimension's
 // bands don't overlap, the most disease-sensitive plant (lowest humidity ceiling) decides it.
@@ -50,6 +54,41 @@ export const combinePhaseTargets = (targets: PhaseEnvTargets[]): PhaseEnvTargets
     result[maxKey] = max;
   }
   return result;
+};
+
+// Lights-off view of a phase's targets: night temperature and humidity replace the daytime ones, and VPD is not
+// enforced (stomata are mostly closed, so RH and the dew point matter more).
+export const applyNightTargets = (t: PhaseEnvTargets): PhaseEnvTargets => ({
+  ...t,
+  tempMin: t.nightTempMin ?? t.tempMin,
+  tempMax: t.nightTempMax ?? t.tempMax,
+  humidityMin: t.nightHumidityMin ?? t.humidityMin,
+  humidityMax: t.nightHumidityMax ?? t.humidityMax,
+  vpdMin: null,
+  vpdMax: null,
+});
+
+export interface DewGuardInput {
+  minuteOfDay: number;
+  window: { start: number; end: number } | null;
+  lightState?: string;
+  leadMinutes: number;
+  tailMinutes: number;
+}
+
+// "night": lights off. "transition": shortly before lights-off (the temperature is about to fall) or after lights-on.
+export const dewGuardPhase = ({ minuteOfDay, window, lightState, leadMinutes, tailMinutes }: DewGuardInput): 'night' | 'transition' | null => {
+  const inside = window
+    ? (window.start === window.end ? true
+      : window.start < window.end ? minuteOfDay >= window.start && minuteOfDay < window.end
+        : minuteOfDay >= window.start || minuteOfDay < window.end)
+    : null;
+  const lightsOff = lightState === 'off' || (lightState !== 'on' && inside === false);
+  if (lightsOff) return 'night';
+  if (!window || window.start === window.end) return null;
+  const untilOff = (((window.end - minuteOfDay) % 1440) + 1440) % 1440;
+  const sinceOn = (((minuteOfDay - window.start) % 1440) + 1440) % 1440;
+  return untilOff <= leadMinutes || sinceOn <= tailMinutes ? 'transition' : null;
 };
 
 export const resolveAreaPhaseSchedule = (
@@ -87,6 +126,10 @@ const templateFromRow = (
     humidityMin: rowTargets.humidityMin ?? fallbackTargets.humidityMin,
     humidityMax: rowTargets.humidityMax ?? fallbackTargets.humidityMax,
     lightOnHours: rowTargets.lightOnHours ?? fallbackTargets.lightOnHours,
+    nightTempMin: rowTargets.nightTempMin ?? fallbackTargets.nightTempMin,
+    nightTempMax: rowTargets.nightTempMax ?? fallbackTargets.nightTempMax,
+    nightHumidityMin: rowTargets.nightHumidityMin ?? fallbackTargets.nightHumidityMin,
+    nightHumidityMax: rowTargets.nightHumidityMax ?? fallbackTargets.nightHumidityMax,
   };
   return {
     name: row.name,

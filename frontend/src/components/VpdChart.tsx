@@ -14,6 +14,7 @@ const PAD = { left: 44, right: 12, top: 12, bottom: 34 };
 export interface VpdChartProps {
   leafOffsetC: number;
   targets: PhaseEnvTargets | null;
+  dayTargets?: PhaseEnvTargets | null;
   readings?: AreaSensorReading[];
 }
 
@@ -30,7 +31,7 @@ const useWidth = () => {
   return [ref, width] as const;
 };
 
-const VpdChart: React.FC<VpdChartProps> = ({ leafOffsetC, targets, readings = [] }) => {
+const VpdChart: React.FC<VpdChartProps> = ({ leafOffsetC, targets, dayTargets, readings = [] }) => {
   const theme = useTheme();
   const [ref, width] = useWidth();
   const height = Math.round(Math.min(380, Math.max(250, width * 0.56)));
@@ -44,6 +45,9 @@ const VpdChart: React.FC<VpdChartProps> = ({ leafOffsetC, targets, readings = []
   const liveVpd = temperature != null && humidity != null ? calculateVPD(temperature, humidity, leafOffsetC) : null;
 
   const limits = [["Temperature", "°C", riskLimits("temperature", targets)], ["Humidity", " % RH", riskLimits("humidity", targets)], ["VPD", " kPa", riskLimits("vpd", targets)]] as const;
+
+  const notEnforced = targets?.vpdMin == null && dayTargets?.vpdMin != null;
+  const corridor = notEnforced ? dayTargets : targets;
 
   const cells = useMemo(() => {
     const columns = 24;
@@ -79,8 +83,8 @@ const VpdChart: React.FC<VpdChartProps> = ({ leafOffsetC, targets, readings = []
         <svg viewBox={`0 0 ${width} ${height}`} width="100%" height={height} role="img"
           aria-label="Temperature and humidity chart with VPD zones and the target VPD corridor" style={{ display: "block" }}>
           {cells.map((cell, index) => <rect key={index} {...cell} opacity={0.82} />)}
-          {targets?.vpdMin != null && <polyline points={contour(targets.vpdMin)} fill="none" stroke="#fff" strokeWidth={2} strokeDasharray="7 4" />}
-          {targets?.vpdMax != null && <polyline points={contour(targets.vpdMax)} fill="none" stroke="#fff" strokeWidth={2} strokeDasharray="7 4" />}
+          {corridor?.vpdMin != null && <polyline points={contour(corridor.vpdMin)} fill="none" stroke="#fff" strokeWidth={2} strokeDasharray="7 4" opacity={notEnforced ? 0.45 : 1} />}
+          {corridor?.vpdMax != null && <polyline points={contour(corridor.vpdMax)} fill="none" stroke="#fff" strokeWidth={2} strokeDasharray="7 4" opacity={notEnforced ? 0.45 : 1} />}
           {temperature != null && (
             <g>
               <circle cx={dotX} cy={dotY} r={8} fill="#fff" stroke="#111" strokeWidth={2} />
@@ -94,7 +98,7 @@ const VpdChart: React.FC<VpdChartProps> = ({ leafOffsetC, targets, readings = []
         </svg>
       </Box>
       <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mt: 1.25 }}>
-        <Legend swatch={<Swatch border="#fff" dashed />} label={targets?.vpdMin != null ? `Target VPD ${targets.vpdMin}–${targets.vpdMax} kPa` : "VPD corridor"} />
+        <Legend swatch={<Swatch border="#fff" dashed />} label={corridor?.vpdMin != null ? `${notEnforced ? "Daytime VPD" : "Target VPD"} ${corridor.vpdMin}–${corridor.vpdMax} kPa${notEnforced ? " · not enforced at night" : ""}` : "VPD corridor"} />
         {liveVpd != null && <Chip size="small" variant="outlined" label={`Now ${liveVpd.toFixed(2)} kPa`} />}
         <Tooltip arrow placement="top" title={
           <Box sx={{ p: 0.5 }}>

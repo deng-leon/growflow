@@ -806,4 +806,33 @@ describe('Controller', () => {
     expect(callService).not.toHaveBeenCalledWith('fan', 'set_percentage', { entity_id: 'fan.vent', percentage: 14 });
     expect(callService).not.toHaveBeenCalledWith('fan', 'set_percentage', { entity_id: 'fan.vent', percentage: 40 });
   });
+
+  test('at night the controller uses the lights-off humidity band and notes the dew guard', async () => {
+    const callService = jest.fn().mockResolvedValue(undefined);
+    const at = '2026-01-01T22:00:00Z';
+    const phase = { name: 'Flowering', isActive: true, tempMin: 20, tempMax: 26, humidityMin: 40, humidityMax: 60,
+      nightTempMin: 18, nightTempMax: 22, nightHumidityMin: 40, nightHumidityMax: 50, lightOnHours: 12 };
+    const actionLog = jest.fn();
+    const controller = new Controller({
+      haClient: { listEntities: async () => [
+        { entity_id: 'sensor.temp', state: '21', attributes: {}, last_updated: at },
+        { entity_id: 'sensor.rh', state: '55', attributes: {}, last_updated: at },
+        { entity_id: 'switch.light', state: 'off', attributes: {}, last_changed: '2026-01-01T18:00:00Z' },
+        { entity_id: 'switch.dehum', state: 'off', attributes: {}, last_changed: '2026-01-01T09:00:00Z' },
+      ], callService } as any,
+      database: {
+        growArea: { findMany: jest.fn().mockResolvedValue([makeArea({
+          plants: [{ phases: [phase] }],
+          actuatorBindings: [binding('light', 'switch.light'), binding('dehumidifier', 'switch.dehum')],
+        })]) },
+        actionLog: { create: actionLog },
+      } as any,
+      clock: () => new Date(at),
+    });
+    await controller.tick();
+    expect(callService).toHaveBeenCalledWith('homeassistant', 'turn_on', { entity_id: 'switch.dehum' });
+    expect(actionLog).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ role: 'dehumidifier', reason: expect.stringContaining('night dew guard') }),
+    }));
+  });
 });

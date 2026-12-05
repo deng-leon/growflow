@@ -60,3 +60,20 @@ export const calculateEffectiveHumidityBand = (
 
 export const effectiveHumidityBand = calculateEffectiveHumidityBand;
 export const calculateEffectiveRhBand = calculateEffectiveHumidityBand;
+
+export const dewPoint = (temperatureC: number, relativeHumidity: number): number => {
+  const vapor = (Math.max(0.1, Math.min(100, relativeHumidity)) / 100) * saturationVaporPressure(temperatureC);
+  const ln = Math.log(vapor / 0.6108);
+  return (237.3 * ln) / (17.27 - ln);
+};
+
+// Highest RH at the current air temperature that still keeps the coldest expected leaf `marginC` above the dew point.
+export const maxHumidityForDewMargin = (
+  currentTempC: number,
+  coldestTempC: number,
+  leafOffsetC: number,
+  marginC: number,
+): number => {
+  const leafLow = Math.min(currentTempC, coldestTempC) + Math.min(0, leafOffsetC);
+  return Math.max(0, Math.min(100, (saturationVaporPressure(leafLow - marginC) / saturationVaporPressure(currentTempC)) * 100));
+};

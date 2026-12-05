@@ -1,7 +1,7 @@
 import { CONFIG } from '../config/settings';
 import { prisma } from '../database';
-import { combinePhaseTargets, resolveAreaPhaseSchedule, resolveAreaPhaseSettings } from '../utils/phaseUtils';
-import { calculateEffectiveHumidityBand, calculateVpd } from '../utils/vpd';
+import { applyNightTargets, combinePhaseTargets, dewGuardPhase, resolveAreaPhaseSchedule, resolveAreaPhaseSettings } from '../utils/phaseUtils';
+import { calculateEffectiveHumidityBand, calculateVpd, maxHumidityForDewMargin } from '../utils/vpd';
 import { nextVentilationSpeed, ventilationDemand, ventilationLoad } from '../utils/ventilation';
 import { haClient, HAClient, HAState } from './haClient';
 import { clampSpeedPercent, scaleSpeedPercent, setActuatorOutput } from './actuatorOutput';
@@ -317,7 +317,7 @@ export class Controller {
       const settingsFor = (name: string) => area.phaseSettings.find((settings) => settings.phaseName === name);
       const phaseSettings = phase && settingsFor(phase.name);
       const driving = area.controlPhaseName || !plantPhases.length ? (phase ? [phase] : []) : plantPhases;
-      const targets = combinePhaseTargets(driving.map((p) => resolveAreaPhaseSettings(p, settingsFor(p.name))));
+      const dayTargets = combinePhaseTargets(driving.map((p) => resolveAreaPhaseSettings(p, settingsFor(p.name))));
       const lightBinding = area.actuatorBindings.find((b: any) => b.role === 'light');
       const ventBinding = area.actuatorBindings.find((b: any) => b.role === 'ventilation');
       const fanBinding = area.actuatorBindings.find((b: any) => b.role === 'fan');
@@ -331,6 +331,14 @@ export class Controller {
           ? ventBinding.ventilationOffMinutes : phaseSchedule.ventilationOffMinutes,
         fanSchedule: fanBinding?.fanSchedule ?? phaseSchedule.fanSchedule,
       };
+      const guardWindow = schedule.lightOnTime && schedule.lightOffTime
+        ? parseScheduleWindow(`${schedule.lightOnTime}-${schedule.lightOffTime}`) : null;
+      const guardPhase = dewGuardPhase({
+        minuteOfDay: this.localMinutes(now), window: guardWindow,
+        lightState: states.find((state) => state.entity_id === lightBinding?.entityId)?.state,
+        leadMinutes: CONFIG.CONTROLLER.DEW_LEAD_MINUTES, tailMinutes: CONFIG.CONTROLLER.DEW_TAIL_MINUTES,
+      });
+      const targets = dayTargets && guardPhase === 'night' ? applyNightTargets(dayTargets) : dayTargets;
       const humidityBinding = area.sensorBindings.find((binding) => binding.role === 'humidity');
       const temperatureBinding = area.sensorBindings.find((binding) => binding.role === 'temperature');
       const vpdBinding = area.sensorBindings.find((binding) => binding.role === 'vpd');
@@ -349,8 +357,14 @@ export class Controller {
       const vpdBand = temperature === null || !targets ? null : calculateEffectiveHumidityBand(
         temperature, area.leafOffsetC ?? -2, targets.vpdMin, targets.vpdMax,
         targets.humidityMin, targets.humidityMax);
-      const humidityBand = vpdBand ?? (targets && targets.humidityMin !== null && targets.humidityMax !== null
+      const targetBand = vpdBand ?? (targets && targets.humidityMin !== null && targets.humidityMax !== null
         ? { min: targets.humidityMin, max: targets.humidityMax, unreachable: false } : null);
+      const dewCap = guardPhase && temperature !== null && targets
+        ? maxHumidityForDewMargin(temperature, targets.tempMin ?? temperature, area.leafOffsetC ?? -2, CONFIG.CONTROLLER.DEW_MARGIN_C) : null;
+      const dewLimited = targetBand !== null && dewCap !== null && dewCap < targetBand.max;
+      const humidityBand = dewLimited && targetBand
+        ? { ...targetBand, max: dewCap as number, min: Math.min(targetBand.min, dewCap as number) } : targetBand;
+      const dewNote = guardPhase ? `; ${guardPhase === 'night' ? 'night' : 'lights transition'} dew guard${dewLimited ? ` (humidity capped at ${(dewCap as number).toFixed(0)}%)` : ''}` : '';
       const lightWindow = schedule.lightOnTime && schedule.lightOffTime
         ? parseScheduleWindow(`${schedule.lightOnTime}-${schedule.lightOffTime}`) : null;
       const fanWindow = parseScheduleWindow(schedule.fanSchedule);
@@ -536,6 +550,7 @@ export class Controller {
           reason = 'Fan schedule';
         }
         if (desired === null) continue;
+        if (dewNote && ['humidifier', 'dehumidifier', 'ventilation'].includes(binding.role)) reason += dewNote;
         this.failSafeActive.delete(key);
         if (binding.role === 'ventilation' && ((hasRoomSensors && demand) || (alignedReason && ventilationSpeed !== null))) {
           const currentSpeed = Number(this.speedState(states, binding, current)?.attributes?.percentage);

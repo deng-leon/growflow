@@ -5,6 +5,7 @@ import { GrowArea, Plant } from "../../types/models";
 import { useAreaActuatorBindings, useAreaSensorReadings } from "../../hooks/useAreas";
 import { resolveAreaTargets } from "../../utils/plantEnvironment";
 import { resolveReadings } from "../../utils/areaReadings";
+import { targetContext } from "../../utils/targetContext";
 import MiniMetrics from "./MiniMetrics";
 import { lightPlan } from "./GlanceCards";
 
@@ -15,6 +16,7 @@ const AreaSummary: React.FC<{ area: GrowArea; plants: Plant[] }> = ({ area, plan
   const values = resolveReadings(readings.data, area.leafOffsetC ?? -2);
   const light = actuators.data?.find((b) => b.role === "light");
   const plan = lightPlan(light?.lightOnTime ?? null, light?.lightOffTime ?? null);
+  const ctx = targetContext(targets, light, values.temperature.value, area.leafOffsetC ?? -2);
   const lightKnown = light && (light.state === "on" || light.state === "off");
 
   return (
@@ -25,7 +27,7 @@ const AreaSummary: React.FC<{ area: GrowArea; plants: Plant[] }> = ({ area, plan
         </Stack>
       )}
       {values.connected ? (
-        <MiniMetrics readings={values} targets={targets} />
+        <MiniMetrics readings={values} targets={ctx.active} />
       ) : (
         <Stack direction="row" spacing={1} alignItems="center" sx={{ color: "text.secondary" }}>
           <Sensors fontSize="small" />

@@ -4,7 +4,7 @@
 // any manual scripts.
 
 import { prisma } from '../database';
-import { PHASE_PRESETS, pickEnvTargets, mergeEnvTargets, PhaseEnvTargets } from '../types/phase';
+import { PHASE_PRESETS, STAGE_SPLITS, pickEnvTargets, mergeEnvTargets, PhaseEnvTargets } from '../types/phase';
 
 const isUnset = (t: PhaseEnvTargets) =>
   t.vpdMin == null && t.vpdMax == null &&
@@ -19,7 +19,9 @@ const hasTargetDiff = (a: PhaseEnvTargets, b: PhaseEnvTargets) =>
   a.vpdMin !== b.vpdMin || a.vpdMax !== b.vpdMax ||
   a.tempMin !== b.tempMin || a.tempMax !== b.tempMax ||
   a.humidityMin !== b.humidityMin || a.humidityMax !== b.humidityMax ||
-  a.lightOnHours !== b.lightOnHours;
+  a.lightOnHours !== b.lightOnHours ||
+  a.nightTempMin !== b.nightTempMin || a.nightTempMax !== b.nightTempMax ||
+  a.nightHumidityMin !== b.nightHumidityMin || a.nightHumidityMax !== b.nightHumidityMax;
 
 const builtinTargetsFor = (name: string, growType: string, sourceType: string): PhaseEnvTargets | null => {
   const builtin = PHASE_PRESETS.find(p => p.name === name && p.growType === growType && p.sourceType === sourceType)
@@ -135,10 +137,30 @@ export const backfillPhaseTargets = async (): Promise<void> => {
   console.log(`🟢 [Startup] Backfilled ${filled}/${phases.length} phase rows`);
 };
 
+// Existing plant phases predate lights-off targets: fill them from the built-in defaults (and stage splits) by name.
+export const backfillNightTargets = async (): Promise<void> => {
+  const phases = await prisma.plantPhase.findMany({
+    where: { nightTempMin: null, nightTempMax: null, nightHumidityMin: null, nightHumidityMax: null, lightOnHours: { not: null } },
+  });
+  let filled = 0;
+  for (const phase of phases) {
+    const source = PHASE_PRESETS.find((p) => p.name === phase.name)
+      ?? Object.values(STAGE_SPLITS).flat().find((st) => st.name === phase.name);
+    if (!source || source.nightTempMin == null) continue;
+    await prisma.plantPhase.update({
+      where: { id: phase.id },
+      data: { nightTempMin: source.nightTempMin, nightTempMax: source.nightTempMax, nightHumidityMin: source.nightHumidityMin, nightHumidityMax: source.nightHumidityMax },
+    });
+    filled++;
+  }
+  if (filled) console.log(`🟢 [Startup] Backfilled lights-off targets for ${filled} phase rows`);
+};
+
 export const runStartupTasks = async (): Promise<void> => {
   try {
     await ensurePhasePresetsSeeded();
     await backfillPhaseTargets();
+    await backfillNightTargets();
   } catch (err: any) {
     // P2022/P2021 = schema mismatch (column/table missing). That means
     // migrations didn't apply — surface loudly, don't bury as "non-fatal".

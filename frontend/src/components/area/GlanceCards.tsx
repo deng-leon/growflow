@@ -85,9 +85,11 @@ export const metricState = (spec: MetricSpec, value: number | null, stale: boole
   return { tone, status, why: danger ? (danger === "high" ? limits.max.why : limits.min.why) : undefined };
 };
 
-const MetricTile: React.FC<{ spec: MetricSpec; value: number | null; stale: boolean; targets: PhaseEnvTargets | null }> = ({ spec, value, stale, targets }) => {
+const MetricTile: React.FC<{ spec: MetricSpec; value: number | null; stale: boolean; targets: PhaseEnvTargets | null; night?: boolean }> = ({ spec, value, stale, targets, night }) => {
   const Icon = METRIC_ICONS[spec.metric];
-  const { tone, status, why } = metricState(spec, value, stale, targets);
+  const state = metricState(spec, value, stale, targets);
+  const { tone, why } = state;
+  const status = night && spec.metric === "vpd" && spec.min == null && value != null ? "Not enforced at night" : state.status;
   return (
     <Tile icon={<Icon fontSize="small" />} label={spec.label} tone={tone}>
       <Value value={value == null ? "—" : value.toFixed(spec.digits)} unit={value == null ? undefined : spec.unit} />
@@ -185,9 +187,10 @@ export interface GlanceCardsProps {
   lightBinding?: AreaActuatorBinding;
   lightSchedule?: string;
   leafOffsetC?: number;
+  night?: boolean;
 }
 
-const GlanceCards: React.FC<GlanceCardsProps> = ({ groups, targets, readings, fallback, lightBinding, lightSchedule, leafOffsetC = -2 }) => {
+const GlanceCards: React.FC<GlanceCardsProps> = ({ groups, targets, readings, fallback, lightBinding, lightSchedule, leafOffsetC = -2, night }) => {
   const reading = (role: RiskMetric) => readings?.find((r) => r.role === role);
   const pick = (role: RiskMetric): { value: number | null; stale: boolean } => {
     const live = reading(role);
@@ -203,7 +206,7 @@ const GlanceCards: React.FC<GlanceCardsProps> = ({ groups, targets, readings, fa
       <PhaseTile groups={groups} />
       {(["temperature", "humidity", "vpd"] as RiskMetric[]).map((metric) => {
         const { value, stale } = pick(metric);
-        return <MetricTile key={metric} spec={specFor(metric, targets)} value={value} stale={stale} targets={targets} />;
+        return <MetricTile key={metric} spec={specFor(metric, targets)} value={value} stale={stale} targets={targets} night={night} />;
       })}
       <LightTile binding={lightBinding} schedule={lightSchedule} />
     </Box>

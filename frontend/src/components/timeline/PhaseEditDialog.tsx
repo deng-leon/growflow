@@ -36,6 +36,8 @@ const EMPTY: FormState = {
   tempMin: null, tempMax: null,
   humidityMin: null, humidityMax: null,
   lightOnHours: null,
+  nightTempMin: null, nightTempMax: null,
+  nightHumidityMin: null, nightHumidityMax: null,
 };
 
 const numOrNull = (raw: string): number | null => {
@@ -101,6 +103,8 @@ export const PhaseEditDialog: React.FC<PhaseEditDialogProps> = ({
         tempMin: phase.tempMin, tempMax: phase.tempMax,
         humidityMin: phase.humidityMin, humidityMax: phase.humidityMax,
         lightOnHours: phase.lightOnHours,
+        nightTempMin: phase.nightTempMin ?? null, nightTempMax: phase.nightTempMax ?? null,
+        nightHumidityMin: phase.nightHumidityMin ?? null, nightHumidityMax: phase.nightHumidityMax ?? null,
       });
     } else {
       setForm(EMPTY);
@@ -117,6 +121,8 @@ export const PhaseEditDialog: React.FC<PhaseEditDialogProps> = ({
       tempMin: form.tempMin, tempMax: form.tempMax,
       humidityMin: form.humidityMin, humidityMax: form.humidityMax,
       lightOnHours: form.lightOnHours,
+      nightTempMin: form.nightTempMin, nightTempMax: form.nightTempMax,
+      nightHumidityMin: form.nightHumidityMin, nightHumidityMax: form.nightHumidityMax,
     };
 
     const saved: PlantPhase = phase
@@ -212,6 +218,26 @@ export const PhaseEditDialog: React.FC<PhaseEditDialogProps> = ({
               sx={{ width: 200 }}
             />
           </Box>
+        </Box>
+
+        <Divider sx={{ my: 2 }} />
+        <Typography variant="subtitle2" sx={{ mb: 0.5 }}>Lights-off targets</Typography>
+        <Typography variant="caption" color="textSecondary" sx={{ display: "block", mb: 1.5 }}>
+          Used while the light is off. Empty fields fall back to the day values. VPD is not enforced at night, and a dew guard always keeps the leaf above the dew point.
+        </Typography>
+        <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5, mb: 2 }}>
+          <RangeField
+            label="Night temperature" unit="°C" step={0.5}
+            min={form.nightTempMin ?? null} max={form.nightTempMax ?? null}
+            onMinChange={(v) => update("nightTempMin", v)}
+            onMaxChange={(v) => update("nightTempMax", v)}
+          />
+          <RangeField
+            label="Night humidity" unit="%" step={1}
+            min={form.nightHumidityMin ?? null} max={form.nightHumidityMax ?? null}
+            onMinChange={(v) => update("nightHumidityMin", v)}
+            onMaxChange={(v) => update("nightHumidityMax", v)}
+          />
         </Box>
 
         <Divider sx={{ my: 2 }} />

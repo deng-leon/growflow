@@ -114,7 +114,10 @@ it dries, less while it rests (needs the dehumidifier's power sensor).
 Climate targets are not edited per area: they come from the phases of the plants
 in it. Move plants between phases (or split a phase such as Flowering into Early,
 Mid and Late Flower) and the targets, chart and controller follow. Plants in
-different phases share one climate through the overlap of their bands.
+different phases share one climate through the overlap of their bands. Each phase
+also has lights-off targets (temperature and humidity; VPD is not enforced at
+night), and a dew guard keeps the leaf 3 °C above the dew point before lights-off,
+all night and after lights-on. The Targets table on the area page shows both sets.
 
 The VPD chart uses temperature on the x-axis and relative humidity on the
 y-axis, shows the target VPD corridor for the current phases, and plots the live
