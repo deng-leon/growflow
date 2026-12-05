@@ -835,4 +835,15 @@ describe('Controller', () => {
       data: expect.objectContaining({ role: 'dehumidifier', reason: expect.stringContaining('night dew guard') }),
     }));
   });
+
+  test('does not re-send a fan speed the device keeps clamping to its minimum', async () => {
+    const { controller, callService, states } = alignedSetup('31');
+    states[5] = { ...states[5], attributes: { percentage: 25 } };
+    await controller.tick();
+    await controller.tick();
+    await controller.tick();
+    const speedCalls = callService.mock.calls.filter(([domain, service]) => domain === 'fan' && service === 'set_percentage');
+    expect(speedCalls).toHaveLength(1);
+    expect(speedCalls[0][2]).toEqual({ entity_id: 'fan.vent', percentage: 14 });
+  });
 });

@@ -206,6 +206,7 @@ export class Controller {
   private readonly actuatorAlgorithms = new Map<string, string>();
   private readonly ventilationSaturatedAt = new Map<string, Date>();
   private readonly ventilationSpeeds = new Map<number, { speed: number; at: Date }>();
+  private readonly ventilationCommands = new Map<number, { speed: number; at: Date }>();
   private readonly dehumidifierTrack = new Map<string, { ref: number; since: Date; bottomed: boolean }>();
   private haTimeZone?: string;
   private haTimeZoneAt = 0;
@@ -560,9 +561,15 @@ export class Controller {
             ? currentSpeed : requestedSpeed;
           if (!desired && !isOn) continue;
           if (desired !== isOn && !this.minimumTimeElapsed(current, now, desired, binding)) continue;
+          // Fans clamp requests below their minimum, so don't re-send an unchanged request every tick.
+          const lastCommand = this.ventilationCommands.get(area.id);
+          if (desired === isOn && lastCommand
+            && Math.abs(lastCommand.speed - requestedSpeed) < CONFIG.CONTROLLER.VENTILATION_SPEED_DEADBAND_PERCENT
+            && now.getTime() - lastCommand.at.getTime() < 300_000) continue;
           if (desired === isOn && Number.isFinite(currentSpeed)
             && Math.abs(currentSpeed - speed) < CONFIG.CONTROLLER.VENTILATION_SPEED_DEADBAND_PERCENT) continue;
           await setActuatorOutput(binding, { on: desired, speedPercent: speed }, this.dependencies.haClient);
+          this.ventilationCommands.set(area.id, { speed: requestedSpeed, at: now });
           await this.dependencies.database.actionLog.create({
             data: {
               areaId: area.id, role: binding.role, entityId: binding.entityId,

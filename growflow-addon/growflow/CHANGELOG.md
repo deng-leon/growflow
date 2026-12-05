@@ -2,6 +2,12 @@
 
 All notable changes to the GrowFlow Home Assistant Add-on will be documented in this file.
 
+## [v1.7.3] - 2026-12-05
+
+### Fixed
+
+- Ventilation was re-sending the same fan speed (and writing an action-log entry) every 15 seconds when the fan clamps requests below its minimum speed, as happens in Aligned mode while the dehumidifier rests. An unchanged request is now sent once and repeated at most every 5 minutes
+
 ## [v1.7.2] - 2026-12-05
 
 ### Changed
