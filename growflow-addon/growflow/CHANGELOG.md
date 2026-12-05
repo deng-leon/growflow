@@ -2,7 +2,7 @@
 
 All notable changes to the GrowFlow Home Assistant Add-on will be documented in this file.
 
-## [v1.3.0] - 2026-12-05
+## [v1.3.1] - 2026-12-05
 
 ### Fixed
 
