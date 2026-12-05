@@ -35,8 +35,8 @@ const bandOf = (metric: RiskMetric, t: PhaseEnvTargets | null) =>
 
 export interface Marker { id: number; timestamp: string }
 
-const NIGHT_IN = "#6ec1ff";
-const NIGHT_OUT = "#12296b";
+const NIGHT_IN = "#5f9fd8";
+const NIGHT_OUT = "#2e4f82";
 
 // Day and night stretches inside [from, to] for a daily lights-on window.
 const lightIntervals = (from: number, to: number, window: LightWindow) => {
@@ -157,7 +157,7 @@ const Trends: React.FC<{ areaId: number; createdAt: string; ctx: TargetContext; 
           )}
       <Stack direction="row" spacing={2} sx={{ mt: 0.5 }} flexWrap="wrap" useFlexGap>
         <Typography variant="caption" color="text.secondary"><Box component="span" sx={{ display: "inline-block", width: 10, height: 10, bgcolor: "primary.main", opacity: 0.3, borderRadius: 0.5, mr: 0.5 }} />{splitByLight ? "Day target" : "Target for current phase"}</Typography>
-        {splitByLight && <Typography variant="caption" color="text.secondary"><Box component="span" sx={{ display: "inline-block", width: 10, height: 10, bgcolor: NIGHT_IN, border: "1px solid", borderColor: "divider", borderRadius: 0.5, mr: 0.5 }} />Night (lights off): {metric === "vpd" ? ": VPD not enforced" : ": light blue in range, dark blue out of range"}</Typography>}
+        {splitByLight && metric !== "vpd" && <Typography variant="caption" color="text.secondary"><Box component="span" sx={{ display: "inline-block", width: 10, height: 10, bgcolor: NIGHT_IN, border: "1px solid", borderColor: "divider", borderRadius: 0.5, mr: 0.5 }} />Night target</Typography>}
         <Typography variant="caption" color="text.secondary"><Box component="span" sx={{ display: "inline-block", width: 14, borderTop: "2px dashed", borderColor: "error.main", mr: 0.5, verticalAlign: "middle" }} />Research limit</Typography>
         {inRange.length > 0 && <Typography variant="caption" color="text.secondary"><Box component="span" sx={{ display: "inline-block", width: 14, borderTop: "2px dashed", borderColor: "warning.main", mr: 0.5, verticalAlign: "middle" }} />Logged entry (click to open)</Typography>}
       </Stack>

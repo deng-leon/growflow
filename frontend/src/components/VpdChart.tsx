@@ -25,8 +25,8 @@ export interface NightView {
   dewCapAt: (temperatureC: number) => number;
 }
 
-const NIGHT_IN = "#6ec1ff";
-const NIGHT_OUT = "#12296b";
+const NIGHT_IN = "#5f9fd8";
+const NIGHT_OUT = "#2e4f82";
 
 const useWidth = () => {
   const ref = useRef<HTMLDivElement>(null);
@@ -108,7 +108,7 @@ const VpdChart: React.FC<VpdChartProps> = ({ leafOffsetC, targets, night, readin
         </svg>
       </Box>
       <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mt: 1.25 }}>
-        <Legend swatch={night ? <Box sx={{ width: 16, height: 10, borderRadius: 0.5, bgcolor: NIGHT_IN, border: "1px solid", borderColor: "divider" }} /> : <Swatch border="#fff" dashed />} label={night ? "Night: light blue = temperature in range and under the dew limit, dark blue = out of range (VPD not enforced)" : corridor?.vpdMin != null ? `Target VPD ${corridor.vpdMin}–${corridor.vpdMax} kPa` : "VPD corridor"} />
+        <Legend swatch={night ? <Box sx={{ width: 16, height: 10, borderRadius: 0.5, bgcolor: NIGHT_IN, border: "1px solid", borderColor: "divider" }} /> : <Swatch border="#fff" dashed />} label={night ? "Night target" : corridor?.vpdMin != null ? `Target VPD ${corridor.vpdMin}–${corridor.vpdMax} kPa` : "VPD corridor"} />
         {liveVpd != null && <Chip size="small" variant="outlined" label={`Now ${liveVpd.toFixed(2)} kPa`} />}
         <Tooltip arrow placement="top" title={
           <Box sx={{ p: 0.5 }}>
@@ -124,7 +124,7 @@ const VpdChart: React.FC<VpdChartProps> = ({ leafOffsetC, targets, night, readin
         </Tooltip>
       </Stack>
       <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
-        {night ? "Lights off: only temperature and the dew limit are monitored." : <>Background: under 0.4 kPa under-transpiration · 0.4–0.8 propagation · 0.8–1.2 vegetative · 1.2–1.6 flowering · over 1.6 danger (leaf {leafOffsetC > 0 ? "+" : ""}{leafOffsetC} °C).</>}
+        {night ? "Lights off: temperature and dew limit only." : <>Background: under 0.4 kPa under-transpiration · 0.4–0.8 propagation · 0.8–1.2 vegetative · 1.2–1.6 flowering · over 1.6 danger (leaf {leafOffsetC > 0 ? "+" : ""}{leafOffsetC} °C).</>}
       </Typography>
     </Box>
   );

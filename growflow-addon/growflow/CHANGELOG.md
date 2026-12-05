@@ -2,6 +2,12 @@
 
 All notable changes to the GrowFlow Home Assistant Add-on will be documented in this file.
 
+## [v1.8.5] - 2026-12-05
+
+### Changed
+
+- Closer night blue shades and shorter night legends
+
 ## [v1.8.4] - 2026-12-05
 
 ### Changed
