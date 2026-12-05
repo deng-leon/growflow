@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from "react";
 import {
   Alert, Autocomplete, Box, Button, Chip, Divider, FormControl, InputLabel, MenuItem, Paper, Popover, Select,
-  Slider, Stack, Switch, TextField, ToggleButton, ToggleButtonGroup, Typography, ButtonBase, alpha,
+  Slider, Stack, Switch, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography, ButtonBase, alpha,
 } from "@mui/material";
-import { Add, DeleteOutline, PanTool, AutoMode, Sensors, Tune } from "@mui/icons-material";
+import { Add, DeleteOutline, Link, PanTool, AutoMode, Sensors, Tune } from "@mui/icons-material";
 import { useQuery } from "@tanstack/react-query";
 import { apiService, HAEntity } from "../../services/api";
 import {
@@ -113,7 +113,7 @@ const PopoverShell: React.FC<{ anchor: HTMLElement | null; onClose: () => void; 
   </Popover>
 );
 
-const ActuatorPopover: React.FC<{ areaId: number; role: AreaActuatorRole; binding?: AreaActuatorBinding; anchor: HTMLElement | null; onClose: () => void; entities: HAEntity[] }> = ({ areaId, role, binding, anchor, onClose, entities }) => {
+const ActuatorPopover: React.FC<{ areaId: number; role: AreaActuatorRole; binding?: AreaActuatorBinding; dehumidifier?: AreaActuatorBinding; anchor: HTMLElement | null; onClose: () => void; entities: HAEntity[] }> = ({ areaId, role, binding, dehumidifier, anchor, onClose, entities }) => {
   const setBinding = useSetAreaActuatorBinding();
   const deleteBinding = useDeleteAreaActuatorBinding();
   const manual = useSetAreaActuatorManual();
@@ -124,7 +124,11 @@ const ActuatorPopover: React.FC<{ areaId: number; role: AreaActuatorRole; bindin
   const save = (data: Partial<AreaActuatorBinding>) => binding && setBinding.mutate({ areaId, role, data: { entityId: binding.entityId, ...data } });
   const pool = entities.filter((e) => /^(switch|light|fan|humidifier|input_boolean)\./.test(e.entity_id) && (role !== "ventilation" || e.entity_id.startsWith("switch.")));
   const fans = entities.filter((e) => e.entity_id.startsWith("fan."));
+  const powerSensors = entities.filter((e) => e.entity_id.startsWith("sensor.") && (e.attributes?.device_class === "power" || e.attributes?.unit_of_measurement === "W"));
   const isManual = !!binding?.manual;
+  const canAlign = role === "ventilation" && !!dehumidifier?.powerEntityId;
+  const power = dehumidifier?.powerEntityId ? Number(entities.find((e) => e.entity_id === dehumidifier.powerEntityId)?.state) : NaN;
+  const drying = Number.isFinite(power) && dehumidifier?.state === "on" && power >= (dehumidifier.activePowerW ?? 100);
   return (
     <PopoverShell anchor={anchor} onClose={onClose} icon={<Icon />} title={ACTUATOR_LABELS[role]}>
       <EntityPicker label="Device" value={binding?.entityId ?? null} entities={pool}
@@ -134,9 +138,19 @@ const ActuatorPopover: React.FC<{ areaId: number; role: AreaActuatorRole; bindin
           <Box>
             <Typography variant="caption" color="text.secondary" fontWeight={700}>Control</Typography>
             <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 0.5 }}>
-              <ToggleButtonGroup size="small" exclusive value={isManual ? "manual" : "auto"}
-                onChange={(_, v) => { if (v) override.mutate({ areaId, role, enabled: v === "manual", expiryMinutes }); }}>
+              <ToggleButtonGroup size="small" exclusive value={isManual ? "manual" : binding.aligned ? "aligned" : "auto"}
+                onChange={(_, v) => {
+                  if (!v) return;
+                  if (v === "manual") { if (binding.aligned) save({ aligned: false }); override.mutate({ areaId, role, enabled: true, expiryMinutes }); return; }
+                  if (isManual) override.mutate({ areaId, role, enabled: false });
+                  if (role === "ventilation") save({ aligned: v === "aligned" });
+                }}>
                 <ToggleButton value="auto"><AutoMode fontSize="small" sx={{ mr: 0.5 }} />Automatic</ToggleButton>
+                {role === "ventilation" && (
+                  <Tooltip title={canAlign ? "Follow the dehumidifier: more air while it dries, less while it rests" : "Connect the dehumidifier and its power sensor to unlock"}>
+                    <span><ToggleButton value="aligned" disabled={!canAlign} sx={{ borderRadius: 0 }}><Link fontSize="small" sx={{ mr: 0.5 }} />Aligned</ToggleButton></span>
+                  </Tooltip>
+                )}
                 <ToggleButton value="manual"><PanTool fontSize="small" sx={{ mr: 0.5 }} />Manual</ToggleButton>
               </ToggleButtonGroup>
               {isManual && (
@@ -164,6 +178,19 @@ const ActuatorPopover: React.FC<{ areaId: number; role: AreaActuatorRole; bindin
               <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
                 Set the same value on the dehumidifier itself. Once the tent gets close to it, GrowFlow knows the unit has bottomed out and lets the fan take over.
               </Typography>
+              <Stack spacing={1.25} sx={{ mt: 2 }}>
+                <EntityPicker label="Power sensor (optional)" value={binding.powerEntityId} entities={powerSensors} onChange={(id) => save({ powerEntityId: id })} />
+                {binding.powerEntityId && (
+                  <>
+                    <TextField key={`active-${binding.activePowerW}`} size="small" type="number" label="Counts as drying above (W)" defaultValue={binding.activePowerW ?? 100} inputProps={{ min: 1, step: 10 }}
+                      onBlur={(e) => { const v = Number(e.target.value); if (Number.isFinite(v) && v > 0 && v !== binding.activePowerW) save({ activePowerW: v }); }} />
+                    <Typography variant="caption" color="text.secondary">
+                      {Number.isFinite(power) ? `Now ${Math.round(power)} W · ${drying ? "drying" : "resting"}. ` : ""}
+                      With the power known, the exhaust fan can follow the dehumidifier (Aligned mode on the ventilation card).
+                    </Typography>
+                  </>
+                )}
+              </Stack>
             </Box>
           )}
 
@@ -177,7 +204,23 @@ const ActuatorPopover: React.FC<{ areaId: number; role: AreaActuatorRole; bindin
                     onChangeCommitted={(_, v) => save({ maxSpeedPercent: v as number })} />
                 </Box>
               )}
-              {role === "ventilation" && (
+              {role === "ventilation" && binding.aligned && (
+                <Stack spacing={1} sx={{ px: 0.5 }}>
+                  <Typography variant="caption" color="text.secondary" fontWeight={700}>
+                    Aligned with the dehumidifier{Number.isFinite(power) ? ` · now ${drying ? "drying" : "resting"} (${Math.round(power)} W)` : ""}
+                  </Typography>
+                  <Box>
+                    <Typography variant="caption" color="text.secondary">Fan while it dries · {binding.alignHighPercent}%</Typography>
+                    <Slider size="small" min={0} max={100} step={5} value={binding.alignHighPercent} valueLabelDisplay="auto" onChangeCommitted={(_, v) => save({ alignHighPercent: v as number })} />
+                  </Box>
+                  <Box>
+                    <Typography variant="caption" color="text.secondary">Fan while it rests · {binding.alignLowPercent}%</Typography>
+                    <Slider size="small" min={0} max={100} step={5} value={binding.alignLowPercent} valueLabelDisplay="auto" onChangeCommitted={(_, v) => save({ alignLowPercent: v as number })} />
+                  </Box>
+                  <Typography variant="caption" color="text.secondary">Percent of the maximum speed above. If the tent runs too hot, ventilation still rises to cool it.</Typography>
+                </Stack>
+              )}
+              {role === "ventilation" && !binding.aligned && (
                 <Box>
                   <Typography variant="caption" color="text.secondary" fontWeight={700}>Fresh-air cycle when the climate is fine</Typography>
                   <Stack direction="row" spacing={1} sx={{ mt: 0.75 }}>
@@ -259,7 +302,7 @@ const Appliances: React.FC<{ areaId: number }> = ({ areaId }) => {
   const sensorBindings = useAreaSensorBindings(areaId);
   const readings = useAreaSensorReadings(areaId);
   const controller = useControllerStatus();
-  const entities = useQuery({ queryKey: ["ha", "entities"], queryFn: () => apiService.getHAEntities() });
+  const entities = useQuery({ queryKey: ["ha", "entities"], queryFn: () => apiService.getHAEntities(), refetchInterval: 15_000 });
   const [open, setOpen] = useState<Open>(null);
   const byRole = useMemo(() => new Map((bindings.data ?? []).map((b) => [b.role, b])), [bindings.data]);
   const all = entities.data ?? [];
@@ -289,7 +332,7 @@ const Appliances: React.FC<{ areaId: number }> = ({ areaId }) => {
           return (
             <ApplianceCard key={role} icon={b ? <Icon /> : <Add />} title={ACTUATOR_LABELS[role]}
               tone={!b ? "empty" : unavailable ? "warn" : b.state === "on" ? "on" : "off"}
-              status={!b ? "Not connected" : `${unavailable ? "Unavailable" : b.state === "on" ? "On" : "Off"} · ${b.manual ? "Manual" : "Automatic"}${b.speedPercent != null ? ` · ${b.speedPercent}%` : ""}`}
+              status={!b ? "Not connected" : `${unavailable ? "Unavailable" : b.state === "on" ? "On" : "Off"} · ${b.manual ? "Manual" : b.aligned ? "Aligned" : "Automatic"}${b.speedPercent != null ? ` · ${b.speedPercent}%` : ""}`}
               detail={!b ? "Connect a device to automate it" : label(b.entityId)}
               onClick={(el) => setOpen({ key: role, el })} />
           );
@@ -297,7 +340,7 @@ const Appliances: React.FC<{ areaId: number }> = ({ areaId }) => {
       </Box>
       <SensorsPopover areaId={areaId} anchor={open?.key === "sensors" ? open.el : null} onClose={close} entities={all} />
       {ACTUATOR_ROLES.map((role) => (
-        <ActuatorPopover key={role} areaId={areaId} role={role} binding={byRole.get(role)} anchor={open?.key === role ? open.el : null} onClose={close} entities={all} />
+        <ActuatorPopover key={role} areaId={areaId} role={role} binding={byRole.get(role)} dehumidifier={byRole.get("dehumidifier")} anchor={open?.key === role ? open.el : null} onClose={close} entities={all} />
       ))}
     </Paper>
   );

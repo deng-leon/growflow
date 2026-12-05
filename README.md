@@ -107,7 +107,9 @@ optional VPD sensors, then
 bind switches for lights, humidifier, dehumidifier, ventilation, and
 circulation fan. Each appliance card opens a popover with its device, automatic or
 manual control, and its own settings: light on-time plus hours of light,
-dehumidifier floor humidity, ventilation speed and cycle, fan schedule.
+dehumidifier floor humidity and optional power sensor, ventilation speed and cycle,
+fan schedule. Ventilation can run **Aligned** with the dehumidifier: more air while
+it dries, less while it rests (needs the dehumidifier's power sensor).
 
 Climate targets are not edited per area: they come from the phases of the plants
 in it. Move plants between phases (or split a phase such as Flowering into Early,

@@ -103,7 +103,7 @@ router.put("/:id/actuators/:role", async (req, res) => {
   try {
     const areaId = parseAreaId(req);
     const role = req.params.role;
-      const { entityId, speedEntityId, maxSpeedPercent, floorHumidity, lightOnTime, lightOffTime, ventilationOnMinutes, ventilationOffMinutes, fanSchedule, algorithm, failSafe, minOnSeconds, minOffSeconds, kp, ki, kd, windowSeconds } = req.body;
+      const { entityId, speedEntityId, maxSpeedPercent, floorHumidity, lightOnTime, lightOffTime, ventilationOnMinutes, ventilationOffMinutes, fanSchedule, powerEntityId, activePowerW, aligned, alignHighPercent, alignLowPercent, algorithm, failSafe, minOnSeconds, minOffSeconds, kp, ki, kd, windowSeconds } = req.body;
     if (!validRole(role)) return res.status(400).json({ error: "Invalid actuator role" });
     if (typeof entityId !== "string" || !entityId.trim()) return res.status(400).json({ error: "entityId is required" });
     if (speedEntityId !== undefined && speedEntityId !== null
@@ -144,7 +144,31 @@ router.put("/:id/actuators/:role", async (req, res) => {
     if (fanSchedule != null && role !== "fan") {
       return res.status(400).json({ error: "fanSchedule is only supported for the fan role" });
     }
-    const extra = Object.fromEntries(Object.entries({ floorHumidity, lightOnTime, lightOffTime, ventilationOnMinutes, ventilationOffMinutes, fanSchedule })
+    if (powerEntityId !== undefined && powerEntityId !== null && (typeof powerEntityId !== "string" || !/^sensor\.[^.]+$/.test(powerEntityId.trim()))) {
+      return res.status(400).json({ error: "powerEntityId must be a sensor.* entity" });
+    }
+    if (powerEntityId && role !== "dehumidifier") {
+      return res.status(400).json({ error: "powerEntityId is only supported for the dehumidifier role" });
+    }
+    if (activePowerW !== undefined && activePowerW !== null && (typeof activePowerW !== "number" || !Number.isFinite(activePowerW) || activePowerW <= 0)) {
+      return res.status(400).json({ error: "activePowerW must be a positive number or null" });
+    }
+    if (aligned !== undefined && typeof aligned !== "boolean") return res.status(400).json({ error: "aligned must be a boolean" });
+    if (aligned === true && role !== "ventilation") {
+      return res.status(400).json({ error: "aligned mode is only supported for the ventilation role" });
+    }
+    for (const [name, value] of Object.entries({ alignHighPercent, alignLowPercent })) {
+      if (value !== undefined && (!Number.isInteger(value) || (value as number) < 0 || (value as number) > 100)) {
+        return res.status(400).json({ error: `${name} must be an integer between 0 and 100` });
+      }
+    }
+    if (aligned === true) {
+      const dehumidifier = await prisma.areaActuatorBinding.findUnique({ where: { areaId_role: { areaId, role: "dehumidifier" } } });
+      if (!dehumidifier?.powerEntityId) {
+        return res.status(400).json({ error: "Aligned mode needs a dehumidifier with a power sensor" });
+      }
+    }
+    const extra = Object.fromEntries(Object.entries({ floorHumidity, lightOnTime, lightOffTime, ventilationOnMinutes, ventilationOffMinutes, fanSchedule, powerEntityId: typeof powerEntityId === "string" ? powerEntityId.trim() : powerEntityId, activePowerW, aligned, alignHighPercent, alignLowPercent })
       .filter(([, value]) => value !== undefined));
     if (algorithm !== undefined && !ALGORITHMS.includes(algorithm)) return res.status(400).json({ error: "Invalid algorithm" });
     if (failSafe !== undefined && !FAIL_SAFES.includes(failSafe)) return res.status(400).json({ error: "Invalid fail-safe" });

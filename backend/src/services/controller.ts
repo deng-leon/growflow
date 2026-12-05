@@ -383,6 +383,7 @@ export class Controller {
           >= CONFIG.CONTROLLER.STAGING_DELAY_S * 1000;
       const ventBindingNow = area.actuatorBindings.find((b: any) => b.role === 'ventilation');
       let ventilationSpeed: number | null = null;
+      let temperatureLead = false;
       if (demand && hasRoomSensors && ventBindingNow
         && !(ventBindingNow.manual && (!ventBindingNow.manualUntil || ventBindingNow.manualUntil > now))) {
         const load = ventilationLoad({
@@ -406,8 +407,22 @@ export class Controller {
           floor: demand.speedPercent * 0.6,
         });
         this.ventilationSpeeds.set(area.id, { speed: ventilationSpeed, at: now });
+        temperatureLead = load?.limiting === 'temperature' && (load?.error ?? 0) > 0;
       } else if (!ventBindingNow || !demand || !hasRoomSensors) {
         this.ventilationSpeeds.delete(area.id);
+      }
+      const dehumidifierNow = area.actuatorBindings.find((b: any) => b.role === 'dehumidifier');
+      const powerState = dehumidifierNow?.powerEntityId
+        ? states.find((s) => s.entity_id === dehumidifierNow.powerEntityId) : undefined;
+      const powerW = this.numericAvailableState(powerState, now);
+      let alignedReason: string | null = null;
+      if (ventBindingNow?.aligned && powerW !== null
+        && !(ventBindingNow.manual && (!ventBindingNow.manualUntil || ventBindingNow.manualUntil > now))) {
+        const dehumidifierOn = states.find((s) => s.entity_id === dehumidifierNow!.entityId)?.state === 'on';
+        const drying = dehumidifierOn && powerW >= (dehumidifierNow!.activePowerW ?? 100);
+        const level = drying ? ventBindingNow.alignHighPercent : ventBindingNow.alignLowPercent;
+        ventilationSpeed = temperatureLead ? Math.max(level, ventilationSpeed ?? 0) : level;
+        alignedReason = `aligned: dehumidifier ${drying ? 'drying' : 'resting'} (${Math.round(powerW)} W)`;
       }
       const stageTwoAllowed = !hasRoomSensors || !demand || !demand.canHelp || saturatedLongEnough;
 
@@ -480,7 +495,10 @@ export class Controller {
             await this.applyFailSafe(area.id, binding, states, key);
             continue;
           }
-          if (hasRoomSensors && demand) {
+          if (alignedReason && ventilationSpeed !== null) {
+            desired = ventilationSpeed > 0;
+            reason = `ventilation; speed ${Math.round(ventilationSpeed)}%; ${alignedReason}`;
+          } else if (hasRoomSensors && demand) {
             const planned = ventilationSpeed ?? demand.speedPercent;
             desired = planned > 0;
             reason = `ventilation; speed ${Math.round(planned)}%; ${demand.speedPercent > 0 ? demand.reason : 'holding near the target'}`;
@@ -519,9 +537,9 @@ export class Controller {
         }
         if (desired === null) continue;
         this.failSafeActive.delete(key);
-        if (binding.role === 'ventilation' && hasRoomSensors && demand) {
+        if (binding.role === 'ventilation' && ((hasRoomSensors && demand) || (alignedReason && ventilationSpeed !== null))) {
           const currentSpeed = Number(this.speedState(states, binding, current)?.attributes?.percentage);
-          const requestedSpeed = scaleSpeedPercent(ventilationSpeed ?? demand.speedPercent, binding.maxSpeedPercent ?? 100);
+          const requestedSpeed = scaleSpeedPercent(ventilationSpeed ?? demand?.speedPercent ?? 0, binding.maxSpeedPercent ?? 100);
           const speed = Number.isFinite(currentSpeed)
             && Math.abs(currentSpeed - requestedSpeed) < CONFIG.CONTROLLER.VENTILATION_SPEED_DEADBAND_PERCENT
             ? currentSpeed : requestedSpeed;

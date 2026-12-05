@@ -172,6 +172,11 @@ export interface AreaActuatorBinding {
   ventilationOnMinutes: number | null;
   ventilationOffMinutes: number | null;
   fanSchedule: string | null;
+  powerEntityId: string | null;
+  activePowerW: number | null;
+  aligned: boolean;
+  alignHighPercent: number;
+  alignLowPercent: number;
   algorithm: ActuatorAlgorithm;
   failSafe: ActuatorFailSafe;
   minOnSeconds: number;

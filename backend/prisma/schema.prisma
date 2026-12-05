@@ -152,6 +152,11 @@ model AreaActuatorBinding {
   ventilationOnMinutes  Int?
   ventilationOffMinutes Int?
   fanSchedule   String?
+  powerEntityId String?
+  activePowerW  Float?
+  aligned       Boolean           @default(false)
+  alignHighPercent Int            @default(100)
+  alignLowPercent  Int            @default(35)
   algorithm     ActuatorAlgorithm @default(hysteresis)
   failSafe      ActuatorFailSafe  @default(off)
   minOnSeconds  Int               @default(60)

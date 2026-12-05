@@ -762,4 +762,48 @@ describe('Controller', () => {
     await controller.tick();
     expect(callService).toHaveBeenCalledWith('homeassistant', 'turn_on', { entity_id: 'switch.dehum' });
   });
+
+  const alignedSetup = (power: string, aligned = true) => {
+    const callService = jest.fn().mockResolvedValue(undefined);
+    const at = '2026-01-01T10:00:00Z';
+    const states: any[] = [
+      { entity_id: 'sensor.temp', state: '23', attributes: {}, last_updated: at },
+      { entity_id: 'sensor.rh', state: '48', attributes: {}, last_updated: at },
+      { entity_id: 'sensor.dehum_power', state: power, attributes: {}, last_updated: at },
+      { entity_id: 'switch.dehum', state: 'on', attributes: {}, last_changed: '2026-01-01T09:00:00Z' },
+      { entity_id: 'switch.vent', state: 'on', attributes: {}, last_changed: '2026-01-01T09:00:00Z' },
+      { entity_id: 'fan.vent', state: 'on', attributes: { percentage: 20 }, last_changed: '2026-01-01T09:00:00Z' },
+    ];
+    const controller = new Controller({
+      haClient: { listEntities: async () => states, callService } as any,
+      database: {
+        growArea: { findMany: jest.fn().mockResolvedValue([makeArea({
+          actuatorBindings: [
+            { ...binding('dehumidifier', 'switch.dehum'), powerEntityId: 'sensor.dehum_power', activePowerW: 100 },
+            { ...binding('ventilation', 'switch.vent'), speedEntityId: 'fan.vent', maxSpeedPercent: 40, aligned, alignHighPercent: 100, alignLowPercent: 35 },
+          ],
+        })]) },
+        actionLog: { create: jest.fn() },
+      } as any,
+      clock: () => new Date(at),
+    });
+    return { controller, callService, states };
+  };
+
+  test('aligned mode draws more air while the dehumidifier is drying and less while it rests', async () => {
+    const { controller, callService, states } = alignedSetup('288');
+    await controller.tick();
+    expect(callService).toHaveBeenCalledWith('fan', 'set_percentage', { entity_id: 'fan.vent', percentage: 40 });
+    states[2] = { ...states[2], state: '31' };
+    states[5] = { ...states[5], attributes: { percentage: 40 } };
+    await controller.tick();
+    expect(callService).toHaveBeenLastCalledWith('fan', 'set_percentage', { entity_id: 'fan.vent', percentage: 14 });
+  });
+
+  test('aligned mode falls back to automatic control when the power reading is unavailable', async () => {
+    const { controller, callService } = alignedSetup('unavailable');
+    await controller.tick();
+    expect(callService).not.toHaveBeenCalledWith('fan', 'set_percentage', { entity_id: 'fan.vent', percentage: 14 });
+    expect(callService).not.toHaveBeenCalledWith('fan', 'set_percentage', { entity_id: 'fan.vent', percentage: 40 });
+  });
 });

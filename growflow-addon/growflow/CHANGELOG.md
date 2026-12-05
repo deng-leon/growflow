@@ -2,6 +2,13 @@
 
 All notable changes to the GrowFlow Home Assistant Add-on will be documented in this file.
 
+## [v1.6.0] - 2026-12-05
+
+### Added
+
+- Aligned ventilation mode (next to Automatic and Manual): the exhaust fan follows the dehumidifier's actual power, drawing more air while it dries and less while it rests, with adjustable fan levels (percent of maximum speed). Unlocked once the dehumidifier has a power sensor; the fan still rises when the tent runs hot, and falls back to automatic if the power reading is unavailable
+- Dehumidifier power sensor and "counts as drying above" threshold (default 100 W) in the dehumidifier settings
+
 ## [v1.5.1] - 2026-12-05
 
 ### Fixed
