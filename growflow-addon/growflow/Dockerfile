@@ -1,4 +1,4 @@
-ARG BUILD_FROM=ghcr.io/deng-leon/growflow:v1.7.1
+ARG BUILD_FROM=ghcr.io/deng-leon/growflow:v1.7.2
 FROM $BUILD_FROM
 
 # Install bashio for Home Assistant integration
@@ -26,6 +26,6 @@ LABEL \
     io.hass.description="Comprehensive plant tracking system" \
     io.hass.arch="aarch64|amd64" \
     io.hass.type="addon" \
-    io.hass.version="v1.7.1"
+    io.hass.version="v1.7.2"
 
 CMD ["/run.sh"]

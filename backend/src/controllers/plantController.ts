@@ -166,6 +166,33 @@ router.put("/:id/phases", async (req: Request, res: Response) => {
   }
 });
 
+const TARGET_FIELDS = ["vpdMin", "vpdMax", "tempMin", "tempMax", "humidityMin", "humidityMax", "lightOnHours",
+  "nightTempMin", "nightTempMax", "nightHumidityMin", "nightHumidityMax"] as const;
+
+router.put("/:id/phases/:phaseId", async (req: Request, res: Response) => {
+  try {
+    const id = parseInt(req.params.id);
+    const phaseId = parseInt(req.params.phaseId);
+    const phase = await prisma.plantPhase.findFirst({ where: { id: phaseId, plantId: id } });
+    if (!phase) return res.status(404).json({ error: "Phase not found for this plant" });
+    const data: Record<string, number | null> = {};
+    for (const field of TARGET_FIELDS) {
+      const value = req.body[field];
+      if (value === undefined) continue;
+      if (value !== null && (typeof value !== "number" || !Number.isFinite(value))) {
+        return res.status(400).json({ error: `${field} must be a number or null` });
+      }
+      data[field] = value;
+    }
+    if (!Object.keys(data).length) return res.status(400).json({ error: "No target fields to update" });
+    await prisma.plantPhase.update({ where: { id: phaseId }, data });
+    res.json(serializePlant(await prisma.plant.findUnique({ where: { id }, include: plantIncludes })));
+  } catch (error: any) {
+    console.error("🔴 [Plants] Failed to update phase targets:", error.message);
+    res.status(500).json({ error: "Failed to update phase targets" });
+  }
+});
+
 router.post("/:id/transition", async (req: Request, res: Response) => {
   try {
     const id = parseInt(req.params.id);

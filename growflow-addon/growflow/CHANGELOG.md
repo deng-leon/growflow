@@ -2,6 +2,16 @@
 
 All notable changes to the GrowFlow Home Assistant Add-on will be documented in this file.
 
+## [v1.7.2] - 2026-12-05
+
+### Changed
+
+- Gentler daytime VPD defaults for split stages: Mid Flower 1.0–1.4 kPa (was 1.2–1.5) and Late Flower 1.2–1.5 kPa (was 1.3–1.6). At a cool tent the old Mid Flower corridor could not be met together with 45–55 % RH
+
+### Added
+
+- `PUT /api/plants/:id/phases/:phaseId` updates one phase's targets in place without rewriting the plant's phases
+
 ## [v1.7.1] - 2026-12-05
 
 ### Fixed

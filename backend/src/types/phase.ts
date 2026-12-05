@@ -157,7 +157,7 @@ export const STAGE_SPLITS: Record<string, StageTemplate[]> = {
   ],
   Flowering: [
     { name: 'Early Flower', share: 0.3, vpdMin: 1.0, vpdMax: 1.3, tempMin: 22, tempMax: 26, humidityMin: 50, humidityMax: 60, lightOnHours: null, nightTempMin: 18, nightTempMax: 22, nightHumidityMin: 45, nightHumidityMax: 55 },
-    { name: 'Mid Flower', share: 0.4, vpdMin: 1.2, vpdMax: 1.5, tempMin: 21, tempMax: 26, humidityMin: 45, humidityMax: 55, lightOnHours: null, nightTempMin: 18, nightTempMax: 22, nightHumidityMin: 40, nightHumidityMax: 55 },
-    { name: 'Late Flower', share: 0.3, vpdMin: 1.3, vpdMax: 1.6, tempMin: 20, tempMax: 25, humidityMin: 40, humidityMax: 50, lightOnHours: null, nightTempMin: 17, nightTempMax: 21, nightHumidityMin: 40, nightHumidityMax: 50 },
+    { name: 'Mid Flower', share: 0.4, vpdMin: 1.0, vpdMax: 1.4, tempMin: 21, tempMax: 26, humidityMin: 45, humidityMax: 55, lightOnHours: null, nightTempMin: 18, nightTempMax: 22, nightHumidityMin: 40, nightHumidityMax: 55 },
+    { name: 'Late Flower', share: 0.3, vpdMin: 1.2, vpdMax: 1.5, tempMin: 20, tempMax: 25, humidityMin: 40, humidityMax: 50, lightOnHours: null, nightTempMin: 17, nightTempMax: 21, nightHumidityMin: 40, nightHumidityMax: 50 },
   ],
 };
