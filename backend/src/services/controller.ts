@@ -2,7 +2,7 @@ import { CONFIG } from '../config/settings';
 import { prisma } from '../database';
 import { combinePhaseTargets, resolveAreaPhaseSchedule, resolveAreaPhaseSettings } from '../utils/phaseUtils';
 import { calculateEffectiveHumidityBand, calculateVpd } from '../utils/vpd';
-import { ventilationDemand } from '../utils/ventilation';
+import { nextVentilationSpeed, ventilationDemand, ventilationLoad } from '../utils/ventilation';
 import { haClient, HAClient, HAState } from './haClient';
 import { clampSpeedPercent, scaleSpeedPercent, setActuatorOutput } from './actuatorOutput';
 import { extractClimateReadings } from '../utils/climate';
@@ -205,6 +205,7 @@ export class Controller {
   private readonly pidStates = new Map<string, { algorithm: string; integral: number; previousError: number | null; lastAt: Date }>();
   private readonly actuatorAlgorithms = new Map<string, string>();
   private readonly ventilationSaturatedAt = new Map<string, Date>();
+  private readonly ventilationSpeeds = new Map<number, { speed: number; at: Date }>();
   private readonly dehumidifierTrack = new Map<string, { ref: number; since: Date; bottomed: boolean }>();
   private haTimeZone?: string;
   private haTimeZoneAt = 0;
@@ -308,6 +309,7 @@ export class Controller {
         if (binding.manual && (!binding.manualUntil || binding.manualUntil > now)) {
           this.failSafeActive.delete(key);
           this.pidStates.delete(key);
+          if (binding.role === 'ventilation') this.ventilationSpeeds.delete(area.id);
           continue;
         }
       }
@@ -379,6 +381,34 @@ export class Controller {
       const saturatedLongEnough = this.ventilationSaturatedAt.has(ventilationKey)
         && (now.getTime() - this.ventilationSaturatedAt.get(ventilationKey)!.getTime())
           >= CONFIG.CONTROLLER.STAGING_DELAY_S * 1000;
+      const ventBindingNow = area.actuatorBindings.find((b: any) => b.role === 'ventilation');
+      let ventilationSpeed: number | null = null;
+      if (demand && hasRoomSensors && ventBindingNow
+        && !(ventBindingNow.manual && (!ventBindingNow.manualUntil || ventBindingNow.manualUntil > now))) {
+        const load = ventilationLoad({
+          tentTemperature: temperature as number, tentHumidity: humidity as number,
+          temperatureMin: targets?.tempMin, temperatureMax: targets?.tempMax,
+          humidityMin: (humidityBand as { min: number }).min, humidityMax: (humidityBand as { max: number }).max,
+          roomTemperature, roomHumidity: inletHumidity,
+        });
+        const previous = this.ventilationSpeeds.get(area.id);
+        const fan = states.find((s) => s.entity_id === (ventBindingNow.speedEntityId || ventBindingNow.entityId));
+        const fanPercent = Number(fan?.attributes?.percentage);
+        const switchOn = states.find((s) => s.entity_id === ventBindingNow.entityId)?.state === 'on';
+        const startSpeed = previous?.speed ?? (switchOn && Number.isFinite(fanPercent)
+          ? Math.min(100, (fanPercent * 100) / (ventBindingNow.maxSpeedPercent || 100)) : 0);
+        ventilationSpeed = nextVentilationSpeed({
+          speed: startSpeed,
+          load: demand.canHelp ? (load?.error ?? 0) : -1,
+          dtSeconds: previous ? (now.getTime() - previous.at.getTime()) / 1000 : 0,
+          ratePerMin: CONFIG.CONTROLLER.VENTILATION_RAMP_PERCENT_PER_MIN,
+          minSpeedPercent: CONFIG.CONTROLLER.VENTILATION_MIN_SPEED_PERCENT,
+          floor: demand.speedPercent * 0.6,
+        });
+        this.ventilationSpeeds.set(area.id, { speed: ventilationSpeed, at: now });
+      } else if (!ventBindingNow || !demand || !hasRoomSensors) {
+        this.ventilationSpeeds.delete(area.id);
+      }
       const stageTwoAllowed = !hasRoomSensors || !demand || !demand.canHelp || saturatedLongEnough;
 
       for (const binding of area.actuatorBindings) {
@@ -451,8 +481,9 @@ export class Controller {
             continue;
           }
           if (hasRoomSensors && demand) {
-            desired = demand.speedPercent > 0;
-            reason = `ventilation; speed ${demand.speedPercent}%; ${demand.reason}`;
+            const planned = ventilationSpeed ?? demand.speedPercent;
+            desired = planned > 0;
+            reason = `ventilation; speed ${Math.round(planned)}%; ${demand.speedPercent > 0 ? demand.reason : 'holding near the target'}`;
           } else if (binding.algorithm === 'pid' && humidity !== null && humidityBand !== null) {
             const pid = this.calculatePid(binding, key, humidity, (humidityBand.min + humidityBand.max) / 2, now);
             desired = timeProportioning({
@@ -490,7 +521,7 @@ export class Controller {
         this.failSafeActive.delete(key);
         if (binding.role === 'ventilation' && hasRoomSensors && demand) {
           const currentSpeed = Number(this.speedState(states, binding, current)?.attributes?.percentage);
-          const requestedSpeed = scaleSpeedPercent(demand.speedPercent, binding.maxSpeedPercent ?? 100);
+          const requestedSpeed = scaleSpeedPercent(ventilationSpeed ?? demand.speedPercent, binding.maxSpeedPercent ?? 100);
           const speed = Number.isFinite(currentSpeed)
             && Math.abs(currentSpeed - requestedSpeed) < CONFIG.CONTROLLER.VENTILATION_SPEED_DEADBAND_PERCENT
             ? currentSpeed : requestedSpeed;
@@ -612,6 +643,7 @@ export class Controller {
     key: string
   ): Promise<void> {
     this.pidStates.delete(key);
+    if (binding.role === 'ventilation') this.ventilationSpeeds.delete(areaId);
     if (this.failSafeActive.has(key)) return;
     this.failSafeActive.add(key);
     const failSafe = binding.failSafe || 'off';

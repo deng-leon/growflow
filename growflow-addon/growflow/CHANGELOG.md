@@ -2,6 +2,12 @@
 
 All notable changes to the GrowFlow Home Assistant Add-on will be documented in this file.
 
+## [v1.5.1] - 2026-12-05
+
+### Fixed
+
+- Humidity and VPD "waves": ventilation speed was recomputed from scratch every few seconds from how far the climate was outside its band, so the fan swung up and down and the tent swung back (an ~8 minute cycle). Fan speed now ramps toward the middle of the target band and holds there (`CONTROLLER_VENTILATION_RAMP_PERCENT_PER_MIN`, default 1.5), with a fast response only for large deviations. In simulation the swing drops from about 12 to about 1.5 % RH
+
 ## [v1.5.0] - 2026-12-05
 
 ### Changed

@@ -89,3 +89,61 @@ export const ventilationDemand = ({
     reason: `ventilation helps ${winner.label}; normalized deviation ${(winner.deviation * 100).toFixed(1)}%`,
   };
 };
+
+export interface VentilationLoad {
+  error: number;
+  limiting: 'temperature' | 'humidity' | null;
+}
+
+const LOAD_DEADBAND = 0.1;
+
+const bandError = (value: number, min?: number | null, max?: number | null): number | null =>
+  min == null || max == null || min > max ? null : (value - (min + max) / 2) / Math.max((max - min) / 2, 0.01);
+
+// Positive: ventilation should run harder; negative: back off; 0: hold. Measured from the band centre
+// (centre-normalised, band edge = ±1) so the controller settles inside the band instead of bouncing off its edges.
+export const ventilationLoad = ({
+  tentTemperature, tentHumidity, temperatureMin, temperatureMax, humidityMin, humidityMax, roomTemperature, roomHumidity,
+}: VentilationDemandInput): VentilationLoad | null => {
+  const hasRoom = Number.isFinite(roomTemperature) && Number.isFinite(roomHumidity);
+  const entries: { label: 'temperature' | 'humidity'; error: number }[] = [];
+  const contribution = (error: number, helps: boolean) =>
+    Math.abs(error) < LOAD_DEADBAND ? 0 : helps ? Math.abs(error) : -(Math.abs(error) + 0.25);
+
+  const tempError = bandError(tentTemperature, temperatureMin, temperatureMax);
+  if (tempError !== null) {
+    const centre = ((temperatureMin as number) + (temperatureMax as number)) / 2;
+    const helps = hasRoom ? (tentTemperature - centre) * (tentTemperature - (roomTemperature as number)) > 0 : tempError > 0;
+    entries.push({ label: 'temperature', error: contribution(tempError, helps) });
+  }
+  const humidityError = bandError(tentHumidity, humidityMin, humidityMax);
+  if (humidityError !== null) {
+    const tentAh = absoluteHumidity(tentTemperature, tentHumidity);
+    const centreAh = absoluteHumidity(tentTemperature, ((humidityMin as number) + (humidityMax as number)) / 2);
+    const helps = hasRoom ? (tentAh - centreAh) * (tentAh - absoluteHumidity(roomTemperature as number, roomHumidity as number)) > 0 : humidityError > 0;
+    entries.push({ label: 'humidity', error: contribution(humidityError, helps) });
+  }
+  if (!entries.length) return null;
+  const lead = entries.reduce((a, b) => (Math.abs(b.error) > Math.abs(a.error) ? b : a));
+  return { error: lead.error, limiting: lead.error === 0 ? null : lead.label };
+};
+
+export interface VentilationSpeedInput {
+  speed: number;
+  load: number;
+  dtSeconds: number;
+  ratePerMin: number;
+  minSpeedPercent: number;
+  floor?: number;
+}
+
+// Integrating speed controller: speed ramps in proportion to how far the climate is from the band
+// centre and holds when it is close. Rising is capped lower than falling is allowed, so it never lunges.
+export const nextVentilationSpeed = ({ speed, load, dtSeconds, ratePerMin, minSpeedPercent, floor = 0 }: VentilationSpeedInput): number => {
+  const minutes = Math.min(Math.max(dtSeconds, 0), 120) / 60;
+  const delta = Math.max(-2 * ratePerMin * minutes, Math.min(2 * ratePerMin * minutes, load * ratePerMin * minutes));
+  let next = Math.max(0, Math.min(100, speed + delta));
+  if (load > 0) next = Math.max(next, minSpeedPercent, floor);
+  if (load < 0 && next < minSpeedPercent * 0.6) next = 0;
+  return next;
+};

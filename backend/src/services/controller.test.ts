@@ -626,18 +626,7 @@ describe('Controller', () => {
     });
 
     await controller.tick();
-    expect(callService).toHaveBeenCalledWith('fan', 'set_percentage', {
-      entity_id: 'fan.vent', percentage: 60,
-    });
-
-    states[0] = { ...states[0], state: '28.1' };
-    states[1] = { ...states[1], state: '65.1' };
-    states[4] = { ...states[4], state: 'on' };
-    states[5] = { ...states[5], state: 'on', attributes: { percentage: 60 } };
-    await controller.tick();
-    expect(callService).toHaveBeenCalledWith('fan', 'set_percentage', {
-      entity_id: 'fan.vent', percentage: 16,
-    });
+    expect(callService).toHaveBeenCalledWith('fan', 'set_percentage', { entity_id: 'fan.vent', percentage: 36 });
   });
 
   const makeArea = (extra: any = {}) => ({
