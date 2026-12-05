@@ -480,7 +480,8 @@ export class Controller {
           }
           if (binding.role === 'dehumidifier') {
             const track = this.trackDehumidifier(key, isOn, humidity, now, binding.floorHumidity);
-            if (track.bottomed && isOn && humidity <= humidityBand.max) {
+            // A dehumidifier with a power sensor regulates its own cycle; switching its plug off at the plateau only adds compressor starts.
+            if (track.bottomed && isOn && humidity <= humidityBand.max && !binding.powerEntityId) {
               desired = false;
               reason = `dehumidifier bottomed out at ${humidity}%; within target, fan only`;
             } else if (track.bottomed && desired) {
@@ -620,7 +621,8 @@ export class Controller {
   private minimumTimeElapsed(state: HAState, now: Date, desired: boolean, binding: any): boolean {
     if (!state.last_changed) return true;
     const elapsed = Math.max(0, (now.getTime() - new Date(state.last_changed).getTime()) / 1000);
-    return elapsed >= (desired ? binding.minOffSeconds : binding.minOnSeconds);
+    const protection = binding.role === 'dehumidifier' && binding.powerEntityId ? CONFIG.CONTROLLER.COMPRESSOR_MIN_SECONDS : 0;
+    return elapsed >= Math.max(protection, desired ? binding.minOffSeconds : binding.minOnSeconds);
   }
 
   private isActive(area: any, role: string, states: HAState[]): boolean {

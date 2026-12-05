@@ -2,6 +2,12 @@
 
 All notable changes to the GrowFlow Home Assistant Add-on will be documented in this file.
 
+## [v1.7.4] - 2026-12-05
+
+### Fixed
+
+- A dehumidifier with a power sensor regulates its own cycle, so GrowFlow no longer switches its plug off when humidity "bottoms out" (that only added compressor starts), and its plug now has a 3 minute minimum on/off time (`CONTROLLER_COMPRESSOR_MIN_SECONDS`)
+
 ## [v1.7.3] - 2026-12-05
 
 ### Fixed
