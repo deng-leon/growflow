@@ -75,8 +75,9 @@ export const metricState = (spec: MetricSpec, value: number | null, stale: boole
   const tone: Tone = value == null || stale ? "idle" : danger || score.severity === "error" ? "error" : score.severity === "warn" ? "warn" : spec.min == null && spec.max == null ? "idle" : "ok";
   const limits = riskLimits(spec.metric, targets);
   const unit = spec.unit === "kPa" ? " kPa" : spec.unit;
-  const band = spec.min != null && spec.max != null ? `${spec.min}–${spec.max} ${spec.unit}`
-    : spec.max != null ? `≤ ${spec.max} ${spec.unit}` : spec.min != null ? `≥ ${spec.min} ${spec.unit}` : null;
+  const f = (n: number) => String(+n.toFixed(spec.digits === 0 ? 0 : spec.digits));
+  const band = spec.min != null && spec.max != null ? `${f(spec.min)}–${f(spec.max)} ${spec.unit}`
+    : spec.max != null ? `≤ ${f(spec.max)} ${spec.unit}` : spec.min != null ? `≥ ${f(spec.min)} ${spec.unit}` : null;
   const status = value == null ? "No reading"
     : stale ? "Sensor not updating"
       : danger ? (danger === "high" ? `Above the ${limits.max.value}${unit} safety limit` : `Below the ${limits.min.value}${unit} safety limit`)

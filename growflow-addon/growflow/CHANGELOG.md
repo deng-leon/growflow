@@ -2,6 +2,12 @@
 
 All notable changes to the GrowFlow Home Assistant Add-on will be documented in this file.
 
+## [v1.8.3] - 2026-12-05
+
+### Fixed
+
+- Target bands on the glance cards are rounded (the dew limit showed many decimals)
+
 ## [v1.8.2] - 2026-12-05
 
 ### Added
