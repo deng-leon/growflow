@@ -167,7 +167,7 @@ router.put("/:id/phases", async (req: Request, res: Response) => {
 });
 
 const TARGET_FIELDS = ["vpdMin", "vpdMax", "tempMin", "tempMax", "humidityMin", "humidityMax", "lightOnHours",
-  "nightTempMin", "nightTempMax", "nightHumidityMin", "nightHumidityMax"] as const;
+  "nightTempMin", "nightTempMax"] as const;
 
 router.put("/:id/phases/:phaseId", async (req: Request, res: Response) => {
   try {

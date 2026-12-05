@@ -75,7 +75,8 @@ export const metricState = (spec: MetricSpec, value: number | null, stale: boole
   const tone: Tone = value == null || stale ? "idle" : danger || score.severity === "error" ? "error" : score.severity === "warn" ? "warn" : spec.min == null && spec.max == null ? "idle" : "ok";
   const limits = riskLimits(spec.metric, targets);
   const unit = spec.unit === "kPa" ? " kPa" : spec.unit;
-  const band = spec.min != null && spec.max != null ? `${spec.min}–${spec.max} ${spec.unit}` : null;
+  const band = spec.min != null && spec.max != null ? `${spec.min}–${spec.max} ${spec.unit}`
+    : spec.max != null ? `≤ ${spec.max} ${spec.unit}` : spec.min != null ? `≥ ${spec.min} ${spec.unit}` : null;
   const status = value == null ? "No reading"
     : stale ? "Sensor not updating"
       : danger ? (danger === "high" ? `Above the ${limits.max.value}${unit} safety limit` : `Below the ${limits.min.value}${unit} safety limit`)
@@ -89,7 +90,8 @@ const MetricTile: React.FC<{ spec: MetricSpec; value: number | null; stale: bool
   const Icon = METRIC_ICONS[spec.metric];
   const state = metricState(spec, value, stale, targets);
   const { tone, why } = state;
-  const status = night && spec.metric === "vpd" && spec.min == null && value != null ? "Not enforced at night" : state.status;
+  const status = night && spec.metric === "vpd" && spec.min == null && value != null ? "Not enforced at night"
+    : night && spec.metric === "humidity" ? state.status.replace("In range", "Within dew limit").replace(/^(Above|Below)/, "Over dew limit:").replace("Over dew limit: ≤", "Over dew limit ≤") : state.status;
   return (
     <Tile icon={<Icon fontSize="small" />} label={spec.label} tone={tone}>
       <Value value={value == null ? "—" : value.toFixed(spec.digits)} unit={value == null ? undefined : spec.unit} />

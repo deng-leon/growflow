@@ -233,8 +233,6 @@ model PlantPhase {
   lightOnHours Float?
   nightTempMin Float?
   nightTempMax Float?
-  nightHumidityMin Float?
-  nightHumidityMax Float?
   events       PlantEvent[]
   createdAt    DateTime     @default(now())
 
@@ -274,8 +272,6 @@ model PhasePreset {
   lightOnHours Float?
   nightTempMin Float?
   nightTempMax Float?
-  nightHumidityMin Float?
-  nightHumidityMax Float?
   description  String?
   strainId     Int?
   strain       Strain?  @relation(fields: [strainId], references: [id], onDelete: Cascade)

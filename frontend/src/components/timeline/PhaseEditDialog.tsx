@@ -37,7 +37,6 @@ const EMPTY: FormState = {
   humidityMin: null, humidityMax: null,
   lightOnHours: null,
   nightTempMin: null, nightTempMax: null,
-  nightHumidityMin: null, nightHumidityMax: null,
 };
 
 const numOrNull = (raw: string): number | null => {
@@ -104,7 +103,6 @@ export const PhaseEditDialog: React.FC<PhaseEditDialogProps> = ({
         humidityMin: phase.humidityMin, humidityMax: phase.humidityMax,
         lightOnHours: phase.lightOnHours,
         nightTempMin: phase.nightTempMin ?? null, nightTempMax: phase.nightTempMax ?? null,
-        nightHumidityMin: phase.nightHumidityMin ?? null, nightHumidityMax: phase.nightHumidityMax ?? null,
       });
     } else {
       setForm(EMPTY);
@@ -122,7 +120,6 @@ export const PhaseEditDialog: React.FC<PhaseEditDialogProps> = ({
       humidityMin: form.humidityMin, humidityMax: form.humidityMax,
       lightOnHours: form.lightOnHours,
       nightTempMin: form.nightTempMin, nightTempMax: form.nightTempMax,
-      nightHumidityMin: form.nightHumidityMin, nightHumidityMax: form.nightHumidityMax,
     };
 
     const saved: PlantPhase = phase
@@ -221,9 +218,9 @@ export const PhaseEditDialog: React.FC<PhaseEditDialogProps> = ({
         </Box>
 
         <Divider sx={{ my: 2 }} />
-        <Typography variant="subtitle2" sx={{ mb: 0.5 }}>Lights-off targets</Typography>
+        <Typography variant="subtitle2" sx={{ mb: 0.5 }}>Lights-off temperature</Typography>
         <Typography variant="caption" color="textSecondary" sx={{ display: "block", mb: 1.5 }}>
-          Used while the light is off. Empty fields fall back to the day values. VPD is not enforced at night, and a dew guard always keeps the leaf above the dew point.
+          Used while the light is off. Empty fields fall back to the day values. At night only temperature and the dew guard are monitored: there is no humidity band and VPD is not enforced.
         </Typography>
         <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5, mb: 2 }}>
           <RangeField
@@ -231,12 +228,6 @@ export const PhaseEditDialog: React.FC<PhaseEditDialogProps> = ({
             min={form.nightTempMin ?? null} max={form.nightTempMax ?? null}
             onMinChange={(v) => update("nightTempMin", v)}
             onMaxChange={(v) => update("nightTempMax", v)}
-          />
-          <RangeField
-            label="Night humidity" unit="%" step={1}
-            min={form.nightHumidityMin ?? null} max={form.nightHumidityMax ?? null}
-            onMinChange={(v) => update("nightHumidityMin", v)}
-            onMaxChange={(v) => update("nightHumidityMax", v)}
           />
         </Box>
 

@@ -358,13 +358,18 @@ export class Controller {
       const vpdBand = temperature === null || !targets ? null : calculateEffectiveHumidityBand(
         temperature, area.leafOffsetC ?? -2, targets.vpdMin, targets.vpdMax,
         targets.humidityMin, targets.humidityMax);
-      const targetBand = vpdBand ?? (targets && targets.humidityMin !== null && targets.humidityMax !== null
+      const targetBand = guardPhase === 'night' ? null : vpdBand ?? (targets && targets.humidityMin !== null && targets.humidityMax !== null
         ? { min: targets.humidityMin, max: targets.humidityMax, unreachable: false } : null);
       const dewCap = guardPhase && temperature !== null && targets
         ? maxHumidityForDewMargin(temperature, dayTargets?.nightTempMin ?? targets.tempMin ?? temperature, area.leafOffsetC ?? -2, CONFIG.CONTROLLER.DEW_MARGIN_C) : null;
-      const dewLimited = targetBand !== null && dewCap !== null && dewCap < targetBand.max;
-      const humidityBand = dewLimited && targetBand
-        ? { ...targetBand, max: dewCap as number, min: Math.min(targetBand.min, dewCap as number) } : targetBand;
+      // At night the dew limit is the only humidity rule: dry when above it, hold within a 15 % window below it.
+      const dewLimited = guardPhase === 'night'
+        ? dewCap !== null
+        : targetBand !== null && dewCap !== null && dewCap < targetBand.max;
+      const humidityBand = guardPhase === 'night'
+        ? (dewCap !== null ? { min: Math.max(0, dewCap - 15), max: dewCap, unreachable: false } : null)
+        : dewLimited && targetBand
+          ? { ...targetBand, max: dewCap as number, min: Math.min(targetBand.min, dewCap as number) } : targetBand;
       const dewNote = guardPhase ? `; ${guardPhase === 'night' ? 'night' : 'lights transition'} dew guard${dewLimited ? ` (humidity capped at ${(dewCap as number).toFixed(0)}%)` : ''}` : '';
       const lightWindow = schedule.lightOnTime && schedule.lightOffTime
         ? parseScheduleWindow(`${schedule.lightOnTime}-${schedule.lightOffTime}`) : null;

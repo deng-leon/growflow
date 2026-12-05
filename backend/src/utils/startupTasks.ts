@@ -20,8 +20,7 @@ const hasTargetDiff = (a: PhaseEnvTargets, b: PhaseEnvTargets) =>
   a.tempMin !== b.tempMin || a.tempMax !== b.tempMax ||
   a.humidityMin !== b.humidityMin || a.humidityMax !== b.humidityMax ||
   a.lightOnHours !== b.lightOnHours ||
-  a.nightTempMin !== b.nightTempMin || a.nightTempMax !== b.nightTempMax ||
-  a.nightHumidityMin !== b.nightHumidityMin || a.nightHumidityMax !== b.nightHumidityMax;
+  a.nightTempMin !== b.nightTempMin || a.nightTempMax !== b.nightTempMax;
 
 const builtinTargetsFor = (name: string, growType: string, sourceType: string): PhaseEnvTargets | null => {
   const builtin = PHASE_PRESETS.find(p => p.name === name && p.growType === growType && p.sourceType === sourceType)
@@ -140,7 +139,7 @@ export const backfillPhaseTargets = async (): Promise<void> => {
 // Existing plant phases predate lights-off targets: fill them from the built-in defaults (and stage splits) by name.
 export const backfillNightTargets = async (): Promise<void> => {
   const phases = await prisma.plantPhase.findMany({
-    where: { nightTempMin: null, nightTempMax: null, nightHumidityMin: null, nightHumidityMax: null, lightOnHours: { not: null } },
+    where: { nightTempMin: null, nightTempMax: null, lightOnHours: { not: null } },
   });
   let filled = 0;
   for (const phase of phases) {
@@ -149,11 +148,11 @@ export const backfillNightTargets = async (): Promise<void> => {
     if (!source || source.nightTempMin == null) continue;
     await prisma.plantPhase.update({
       where: { id: phase.id },
-      data: { nightTempMin: source.nightTempMin, nightTempMax: source.nightTempMax, nightHumidityMin: source.nightHumidityMin, nightHumidityMax: source.nightHumidityMax },
+      data: { nightTempMin: source.nightTempMin, nightTempMax: source.nightTempMax },
     });
     filled++;
   }
-  if (filled) console.log(`🟢 [Startup] Backfilled lights-off targets for ${filled} phase rows`);
+  if (filled) console.log(`🟢 [Startup] Backfilled lights-off temperatures for ${filled} phase rows`);
 };
 
 export const runStartupTasks = async (): Promise<void> => {

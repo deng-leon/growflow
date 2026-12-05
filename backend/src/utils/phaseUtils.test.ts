@@ -31,8 +31,6 @@ describe('resolveAreaPhaseSettings', () => {
       lightOnHours: 18,
       nightTempMin: null,
       nightTempMax: null,
-      nightHumidityMin: null,
-      nightHumidityMax: null,
     });
   });
 });
@@ -59,14 +57,14 @@ describe('combinePhaseTargets', () => {
 
 describe('night targets and dew guard', () => {
   const day = { vpdMin: 1.2, vpdMax: 1.5, tempMin: 21, tempMax: 26, humidityMin: 45, humidityMax: 55, lightOnHours: 12,
-    nightTempMin: 18, nightTempMax: 22, nightHumidityMin: 40, nightHumidityMax: 50 };
+    nightTempMin: 18, nightTempMax: 22 };
 
-  test('lights-off targets replace temperature and humidity and drop the VPD corridor', () => {
-    expect(applyNightTargets(day)).toMatchObject({ tempMin: 18, tempMax: 22, humidityMin: 40, humidityMax: 50, vpdMin: null, vpdMax: null });
+  test('lights-off keeps only the night temperature band: humidity and VPD are not targets', () => {
+    expect(applyNightTargets(day)).toMatchObject({ tempMin: 18, tempMax: 22, humidityMin: null, humidityMax: null, vpdMin: null, vpdMax: null });
   });
 
-  test('missing night values fall back to the daytime ones', () => {
-    expect(applyNightTargets({ ...day, nightTempMin: null, nightHumidityMax: null })).toMatchObject({ tempMin: 21, humidityMax: 55 });
+  test('a missing night temperature falls back to the daytime one', () => {
+    expect(applyNightTargets({ ...day, nightTempMin: null })).toMatchObject({ tempMin: 21, tempMax: 22 });
   });
 
   test('guards the hour before lights-off, the half hour after lights-on and the whole night', () => {

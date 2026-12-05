@@ -12,7 +12,7 @@ import GlanceCards from "@/components/area/GlanceCards";
 import AreaHistoryPanel from "@/components/area/AreaHistoryPanel";
 import VpdChart from "@/components/VpdChart";
 import TargetsTable from "@/components/area/TargetsTable";
-import { targetContext } from "@/utils/targetContext";
+import { dewCapAt, lightWindowOf, targetContext } from "@/utils/targetContext";
 import { useAreas, useAreaSensorReadings, useAreaActuatorBindings, useAssignPlantToArea } from "@/hooks/useAreas";
 import { resolveAreaTargets } from "@/utils/plantEnvironment";
 import PlantHeader from "@/components/PlantHeader";
@@ -196,6 +196,7 @@ const PlantDetail: React.FC = () => {
   const lightBinding = actuators.data?.find((b) => b.role === "light");
   const markers = (plant.events || []).map((e) => ({ id: e.id, timestamp: e.timestamp }));
   const ctx = targetContext(targets, lightBinding, readings.data?.find((r) => r.role === "temperature")?.value ?? null, area?.leafOffsetC ?? -2);
+  const nightView = ctx.guard === "night" && ctx.day ? { tempMin: ctx.nightTemp.min, tempMax: ctx.nightTemp.max, dewCapAt: (t: number) => dewCapAt(t, ctx.day!, area?.leafOffsetC ?? -2) } : null;
 
   return (
     <Stack spacing={2.5} sx={{ pb: { xs: 10, md: 8 } }}>
@@ -213,7 +214,7 @@ const PlantDetail: React.FC = () => {
               <Typography variant="h6" sx={{ mr: 1 }}>Climate target</Typography>
               {groups.map((g) => <Chip key={g.key} size="small" variant="outlined" label={g.name} />)}
             </Stack>
-            <VpdChart leafOffsetC={area.leafOffsetC ?? -2} targets={ctx.active} dayTargets={ctx.day} readings={readings.data} />
+            <VpdChart leafOffsetC={area.leafOffsetC ?? -2} targets={ctx.active} night={nightView} readings={readings.data} />
             <TargetsTable ctx={ctx} />
           </Paper>
         ) : (
@@ -231,7 +232,7 @@ const PlantDetail: React.FC = () => {
       </Box>
 
       {area && (
-        <AreaHistoryPanel areaId={area.id} createdAt={area.createdAt} targets={ctx.active} markers={markers} showActivity={false} logLabel="Log entry"
+        <AreaHistoryPanel areaId={area.id} createdAt={area.createdAt} ctx={ctx} lightWindow={lightWindowOf(lightBinding)} leafOffsetC={area.leafOffsetC ?? -2} markers={markers} showActivity={false} logLabel="Log entry"
           onLogEvent={() => openEventDialog("watering")}
           onMarkerClick={(eventId) => { const ev = plant.events?.find((x) => x.id === eventId); if (ev) handleEditEvent(ev); }} />
       )}

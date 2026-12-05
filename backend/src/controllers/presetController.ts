@@ -9,8 +9,7 @@ const hasTargetDiff = (a: PhaseEnvTargets, b: PhaseEnvTargets) =>
   a.tempMin !== b.tempMin || a.tempMax !== b.tempMax ||
   a.humidityMin !== b.humidityMin || a.humidityMax !== b.humidityMax ||
   a.lightOnHours !== b.lightOnHours ||
-  a.nightTempMin !== b.nightTempMin || a.nightTempMax !== b.nightTempMax ||
-  a.nightHumidityMin !== b.nightHumidityMin || a.nightHumidityMax !== b.nightHumidityMax;
+  a.nightTempMin !== b.nightTempMin || a.nightTempMax !== b.nightTempMax;
 
 router.get('/', async (req: Request, res: Response) => {
   try {

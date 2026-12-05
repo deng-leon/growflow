@@ -16,8 +16,6 @@ export interface PhaseEnvTargets {
   lightOnHours: number | null;
   nightTempMin?: number | null;
   nightTempMax?: number | null;
-  nightHumidityMin?: number | null;
-  nightHumidityMax?: number | null;
 }
 
 export interface PlantPhase extends PhaseEnvTargets {

@@ -2,6 +2,13 @@
 
 All notable changes to the GrowFlow Home Assistant Add-on will be documented in this file.
 
+## [v1.8.0] - 2026-12-05
+
+### Changed
+
+- Lights-off (night) now monitors only temperature and the dew guard: no night RH band and no VPD. Night humidity columns are dropped by migration
+- Targets table, VPD chart (blue lines, dark-blue shading), cards and history bands reflect this; history shades nights and draws the night temperature band and dew limit
+
 ## [v1.7.4] - 2026-12-05
 
 ### Fixed

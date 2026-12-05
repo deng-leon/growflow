@@ -200,10 +200,9 @@ const phaseTargets = (phase: PlantPhase): PhaseEnvTargets => ({
   vpdMin: phase.vpdMin, vpdMax: phase.vpdMax, tempMin: phase.tempMin, tempMax: phase.tempMax,
   humidityMin: phase.humidityMin, humidityMax: phase.humidityMax, lightOnHours: phase.lightOnHours,
   nightTempMin: phase.nightTempMin ?? null, nightTempMax: phase.nightTempMax ?? null,
-  nightHumidityMin: phase.nightHumidityMin ?? null, nightHumidityMax: phase.nightHumidityMax ?? null,
 });
 
-const BANDS = [["vpdMin", "vpdMax"], ["tempMin", "tempMax"], ["humidityMin", "humidityMax"], ["nightTempMin", "nightTempMax"], ["nightHumidityMin", "nightHumidityMax"]] as const;
+const BANDS = [["vpdMin", "vpdMax"], ["tempMin", "tempMax"], ["humidityMin", "humidityMax"], ["nightTempMin", "nightTempMax"]] as const;
 
 // Mirrors backend combinePhaseTargets: plants in different phases share one climate, so their bands
 // intersect; a dimension without overlap follows the plant with the lowest humidity ceiling.

@@ -31,11 +31,9 @@ export const resolveAreaPhaseSettings = (
   lightOnHours: phaseTargets.lightOnHours ?? null,
   nightTempMin: phaseTargets.nightTempMin ?? null,
   nightTempMax: phaseTargets.nightTempMax ?? null,
-  nightHumidityMin: phaseTargets.nightHumidityMin ?? null,
-  nightHumidityMax: phaseTargets.nightHumidityMax ?? null,
 });
 
-const dimensions = [['vpdMin', 'vpdMax'], ['tempMin', 'tempMax'], ['humidityMin', 'humidityMax'], ['nightTempMin', 'nightTempMax'], ['nightHumidityMin', 'nightHumidityMax']] as const;
+const dimensions = [['vpdMin', 'vpdMax'], ['tempMin', 'tempMax'], ['humidityMin', 'humidityMax'], ['nightTempMin', 'nightTempMax']] as const;
 
 // Several plants in different phases share one climate: intersect their bands. If a dimension's
 // bands don't overlap, the most disease-sensitive plant (lowest humidity ceiling) decides it.
@@ -56,14 +54,14 @@ export const combinePhaseTargets = (targets: PhaseEnvTargets[]): PhaseEnvTargets
   return result;
 };
 
-// Lights-off view of a phase's targets: night temperature and humidity replace the daytime ones, and VPD is not
-// enforced (stomata are mostly closed, so RH and the dew point matter more).
+// Lights-off view of a phase's targets: only the (night) temperature band is kept. Humidity is governed by the dew
+// guard alone and VPD is not enforced, because the stomata are mostly closed at night.
 export const applyNightTargets = (t: PhaseEnvTargets): PhaseEnvTargets => ({
   ...t,
   tempMin: t.nightTempMin ?? t.tempMin,
   tempMax: t.nightTempMax ?? t.tempMax,
-  humidityMin: t.nightHumidityMin ?? t.humidityMin,
-  humidityMax: t.nightHumidityMax ?? t.humidityMax,
+  humidityMin: null,
+  humidityMax: null,
   vpdMin: null,
   vpdMax: null,
 });
@@ -128,8 +126,6 @@ const templateFromRow = (
     lightOnHours: rowTargets.lightOnHours ?? fallbackTargets.lightOnHours,
     nightTempMin: rowTargets.nightTempMin ?? fallbackTargets.nightTempMin,
     nightTempMax: rowTargets.nightTempMax ?? fallbackTargets.nightTempMax,
-    nightHumidityMin: rowTargets.nightHumidityMin ?? fallbackTargets.nightHumidityMin,
-    nightHumidityMax: rowTargets.nightHumidityMax ?? fallbackTargets.nightHumidityMax,
   };
   return {
     name: row.name,

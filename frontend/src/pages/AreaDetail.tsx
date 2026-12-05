@@ -16,7 +16,7 @@ import GlanceCards from "../components/area/GlanceCards";
 import PlantPhases from "../components/area/PlantPhases";
 import AreaHistoryPanel from "../components/area/AreaHistoryPanel";
 import TargetsTable from "../components/area/TargetsTable";
-import { targetContext } from "../utils/targetContext";
+import { dewCapAt, lightWindowOf, targetContext } from "../utils/targetContext";
 import Appliances from "../components/area/Appliances";
 import { AreaTypeIcon } from "../components/area/areaIcons";
 import { AreaEvent, CreateAreaEventRequest, CreateAreaRequest, Plant } from "../types/models";
@@ -73,6 +73,7 @@ const AreaDetail: React.FC = () => {
   const openEvent = (event: AreaEvent | null) => setEventDialog({ open: true, event });
   const liveTemperature = sensorReadings.data?.find((r) => r.role === "temperature")?.value ?? fallback.temperature;
   const ctx = targetContext(targets, lightBinding, liveTemperature, area.leafOffsetC ?? -2);
+  const nightView = ctx.guard === "night" && ctx.day ? { tempMin: ctx.nightTemp.min, tempMax: ctx.nightTemp.max, dewCapAt: (t: number) => dewCapAt(t, ctx.day!, area.leafOffsetC ?? -2) } : null;
 
   return (
     <Stack spacing={2.5} sx={{ pb: { xs: 10, md: 8 } }}>
@@ -103,13 +104,13 @@ const AreaDetail: React.FC = () => {
             <Typography variant="h6" sx={{ mr: 1 }}>Climate target</Typography>
             {groups.map((g) => <Chip key={g.key} size="small" variant="outlined" label={g.name} />)}
           </Stack>
-          <VpdChart leafOffsetC={area.leafOffsetC ?? -2} targets={ctx.active} dayTargets={ctx.day} readings={sensorReadings.data} />
+          <VpdChart leafOffsetC={area.leafOffsetC ?? -2} targets={ctx.active} night={nightView} readings={sensorReadings.data} />
           <TargetsTable ctx={ctx} />
         </Paper>
         <PlantPhases area={area} groups={groups} />
       </Box>
 
-      <AreaHistoryPanel areaId={area.id} createdAt={area.createdAt} targets={ctx.active} events={events} onLogEvent={() => openEvent(null)} onEventClick={(e) => openEvent(e)} />
+      <AreaHistoryPanel areaId={area.id} createdAt={area.createdAt} ctx={ctx} lightWindow={lightWindowOf(lightBinding)} leafOffsetC={area.leafOffsetC ?? -2} events={events} onLogEvent={() => openEvent(null)} onEventClick={(e) => openEvent(e)} />
       <Appliances areaId={area.id} />
 
       <Menu anchorEl={menuAnchor} open={!!menuAnchor} onClose={() => setMenuAnchor(null)}>

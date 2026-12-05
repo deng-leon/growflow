@@ -18,8 +18,8 @@ const MiniMetrics: React.FC<{ readings: AreaReadings; targets: PhaseEnvTargets |
         const { value, stale } = readings[metric];
         const score = scoreDimension(value, spec.min, spec.max, spec.unit, spec.noun);
         const danger = beyondRisk(metric, value, targets);
-        const tone = value == null || stale ? "idle" : danger || score.severity === "error" ? "error" : score.severity === "warn" ? "warn" : spec.min == null ? "idle" : "ok";
-        const text = value == null ? "No reading" : stale ? "Not updating" : danger ? "Past safe limit" : spec.min == null || spec.max == null ? "" : score.status === "ok" ? "In range" : score.status === "high" ? "Too high" : "Too low";
+        const tone = value == null || stale ? "idle" : danger || score.severity === "error" ? "error" : score.severity === "warn" ? "warn" : spec.min == null && spec.max == null ? "idle" : "ok";
+        const text = value == null ? "No reading" : stale ? "Not updating" : danger ? "Past safe limit" : spec.min == null && spec.max == null ? "" : score.status === "ok" ? "In range" : score.status === "high" ? "Too high" : "Too low";
         const Icon = METRIC_ICONS[metric];
         return (
           <Box key={metric} sx={{ minWidth: 0 }}>

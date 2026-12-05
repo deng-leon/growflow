@@ -30,7 +30,7 @@ const TargetsTable: React.FC<{ ctx: TargetContext }> = ({ ctx }) => {
           <Box sx={{ p: 0.5 }}>
             <Typography variant="caption" component="div" sx={{ mb: 0.75 }}>
               <b>Why different at night</b><br />
-              Lights-off runs 3–6 °C cooler, with RH at or below 55 % in flower (40–50 % late flower). The daytime VPD corridor is not enforced at night because the stomata are mostly closed, so RH and the dew point matter more.
+              Lights-off runs 3–6 °C cooler. At night only temperature and the dew guard are monitored: the daytime RH band and VPD corridor are not enforced because the stomata are mostly closed, so the dew point is what matters.
             </Typography>
             <Typography variant="caption" component="div" sx={{ mb: 0.75 }}>
               <b>Why a dew guard</b><br />
@@ -54,13 +54,13 @@ const TargetsTable: React.FC<{ ctx: TargetContext }> = ({ ctx }) => {
 
         <Cell muted>Humidity</Cell>
         <Cell active={!isNight}>{range(day.humidityMin, day.humidityMax, " %")}</Cell>
-        <Cell active={isNight}>{range(night.humidityMin, night.humidityMax, " %")}</Cell>
+        <Cell active={isNight}>{isNight && dewCap !== null ? `dew limit ≤ ${dewCap.toFixed(0)} %` : "dew guard only"}</Cell>
 
         <Cell muted>VPD</Cell>
         <Cell active={!isNight}>{range(day.vpdMin, day.vpdMax, " kPa")}</Cell>
         <Cell active={isNight} muted>not enforced</Cell>
       </Box>
-      {!hasNight && <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>This phase has no separate lights-off values, so the day values apply at night.</Typography>}
+      {!hasNight && <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>This phase has no separate lights-off temperature, so the day temperature applies at night.</Typography>}
 
       <Stack direction="row" spacing={1} alignItems="flex-start" sx={{ mt: 1.25, color: guard ? "text.primary" : "text.secondary" }}>
         <WaterDrop sx={{ fontSize: 18, mt: 0.15, color: guard ? "primary.main" : "text.disabled" }} />
@@ -68,9 +68,11 @@ const TargetsTable: React.FC<{ ctx: TargetContext }> = ({ ctx }) => {
           <b>Dew guard</b> keeps the leaf {DEW_MARGIN_C} °C above the dew point, assuming it can fall to the night minimum. It runs {DEW_LEAD_MINUTES} min before lights-off, all night and {DEW_TAIL_MINUTES} min after lights-on.{" "}
           {guard
             ? dewCap !== null
-              ? capped
-                ? <>Limiting now: humidity is held to <b>{dewCap.toFixed(0)} %</b>, lower than your target, because the leaf could fall to the night minimum.</>
-                : <>Limit {dewCap.toFixed(0)} %, not limiting now because your {active?.humidityMax} % target is lower.</>
+              ? isNight
+                ? <>Now active: humidity is kept under <b>{dewCap.toFixed(0)} %</b>, the only humidity rule at night.</>
+                : capped
+                  ? <>Limiting now: humidity is held to <b>{dewCap.toFixed(0)} %</b>, lower than your target, because the leaf could fall to the night minimum.</>
+                  : <>Limit {dewCap.toFixed(0)} %, not limiting now because your {active?.humidityMax} % target is lower.</>
               : "Active now."
             : "Not active right now."}
         </Typography>
